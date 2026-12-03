@@ -196,8 +196,8 @@ namespace CppCLRWinFormsProject {
             this->ForeColor = Color::White;
             this->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Regular);
 
-            Label^ title = MakeLabel(L"ROCK - PAPER - SCISSORS", 28, 18, 650, 42, 23, gold, true);
-            Label^ subtitle = MakeLabel(L"C A R D   D U E L     /     A STRATEGIC CARD BATTLE", 31, 58, 700, 24, 9, muted, false);
+            Label^ title = MakeLabel(L"ROCK - PAPER - SCISSORS", 175, 18, 650, 42, 23, gold, true);
+            Label^ subtitle = MakeLabel(L"C A R D   D U E L     /     A STRATEGIC CARD BATTLE", 178, 58, 700, 24, 9, muted, false);
             this->Controls->Add(title);
             this->Controls->Add(subtitle);
 
@@ -377,6 +377,8 @@ namespace CppCLRWinFormsProject {
         {
             if (settingsDifficultyBox->SelectedIndex >= 0)
                 difficulty = settingsDifficultyBox->SelectedIndex;
+            if (homeDifficultyBox != nullptr)
+                homeDifficultyBox->SelectedIndex = difficulty;
             StartNewGame();
             playerCardDisplay->Text = L"?";
             cpuCardDisplay->Text = L"?";
