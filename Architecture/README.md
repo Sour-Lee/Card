@@ -44,3 +44,23 @@ should remain unchanged while code is moved in small, testable steps.
 - Keep image file paths in one asset-path/configuration location rather than scattering strings.
 - Avoid adding new functionality directly to Form1.h unless it is UI wiring.
 - After each extraction, build the Visual Studio project before continuing.
+
+## Current Form1.h responsibility map
+
+The following is a classification of the existing methods, not a claim that they have
+already been moved into separate files.
+
+| Existing methods | Future destination |
+|---|---|
+| `InitializeGame`, `StartNewGame`, `Shuffle`, `RedealIfNeeded`, `ApplyDamage`, `CompareCards`, `PlayRound` | GameLogic |
+| `ChooseCpuCard` | AI |
+| `CardName`, `CardSymbol`, `ItemIcon`, item name/description definitions | Core or Data |
+| `BuildInterface`, `BuildHomeScreen`, `BuildSettingsScreen`, `BuildResultScreen`, `BuildInitialCompositionScreen`, `ShowEndGameScreen`, `ShowInitialCompositionScreen`, `UpdateInterface`, `UpdateDeckTracker`, `Log`, `MakePanel`, `MakeLabel`, `MakeButton`, `ShowCardImage`, `ClearCardImage` | UI |
+| `OnStartGame`, `OnNewGame`, `OnItemClick`, `OnHandCardClick`, `OnPlayCardClick`, settings and screen event handlers | UI/controller; forward rule-changing actions to GameLogic |
+
+## Important migration rule
+
+Do not move all methods in one large change. Extract one responsibility at a time,
+update the Visual Studio project file when new headers/sources are introduced, then
+build and verify before moving to the next area. Keep the current root-level project
+files in place until the reorganized project is confirmed to build.
