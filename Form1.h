@@ -55,6 +55,7 @@ namespace CppCLRWinFormsProject {
         int playerBonusDamage;
         int cpuBonusDamage;
         bool gameOver;
+        bool roundAwaitingContinue;
         bool playerUsedItemThisRound;
         bool cpuUsedItemThisRound;
         bool crystalBallActive;
@@ -121,6 +122,7 @@ namespace CppCLRWinFormsProject {
             playerShield = cpuShield = 0;
             playerBonusDamage = cpuBonusDamage = 0;
             gameOver = false;
+            roundAwaitingContinue = false;
             playerUsedItemThisRound = cpuUsedItemThisRound = false;
             crystalBallActive = false;
             hasLastPlayerCard = hasLastCpuCard = false;
@@ -681,12 +683,16 @@ namespace CppCLRWinFormsProject {
                 }
             }
 
-            if (playCardButton != nullptr)
-                playCardButton->Enabled = !gameOver && selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count;
+            if (playCardButton != nullptr) {
+                playCardButton->Visible = !gameOver;
+                playCardButton->Text = roundAwaitingContinue ? L"CONTINUE" : L"PLAY CARD";
+                playCardButton->Enabled = !gameOver &&
+                    (roundAwaitingContinue || (selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count));
+            }
 
             for (int i = 0; i < itemButtons->Length; ++i) {
                 bool used = playerItems[i];
-                itemButtons[i]->Enabled = !gameOver && !used && !playerUsedItemThisRound;
+                itemButtons[i]->Enabled = !gameOver && !roundAwaitingContinue && !used && !playerUsedItemThisRound;
                 itemButtons[i]->BackColor = used ? Color::FromArgb(55, 56, 62) : panel2;
                 itemButtons[i]->ForeColor = used ? Color::FromArgb(115, 117, 126) : Color::White;
                 String^ icon = ItemIcon(i);
@@ -697,7 +703,7 @@ namespace CppCLRWinFormsProject {
 
         void OnHandCardClick(Object^ sender, EventArgs^ e)
         {
-            if (gameOver) return;
+            if (gameOver || roundAwaitingContinue) return;
             Button^ button = safe_cast<Button^>(sender);
             int index = safe_cast<int>(button->Tag);
             if (index < 0 || index >= playerHand->Count) return;
@@ -712,13 +718,29 @@ namespace CppCLRWinFormsProject {
 
         void OnPlayCardClick(Object^ sender, EventArgs^ e)
         {
-            if (gameOver || selectedCardIndex < 0 || selectedCardIndex >= playerHand->Count) return;
+            if (gameOver) return;
+
+            if (roundAwaitingContinue) {
+                // Clear the revealed cards before the next round so they cannot be
+                // mistaken for the cards currently in either hand.
+                roundAwaitingContinue = false;
+                selectedCardIndex = -1;
+                ClearCardImage(playerCardDisplay);
+                ClearCardImage(cpuCardDisplay);
+                resultLabel->Text = L"Choose a card from your hand";
+                resultLabel->ForeColor = gold;
+                statusLabel->Text = L"Previous round cleared. Select an item (optional), then choose a card.";
+                UpdateInterface();
+                return;
+            }
+
+            if (selectedCardIndex < 0 || selectedCardIndex >= playerHand->Count) return;
             PlayRound(selectedCardIndex);
         }
 
         void OnItemClick(Object^ sender, EventArgs^ e)
         {
-            if (gameOver || playerUsedItemThisRound) return;
+            if (gameOver || roundAwaitingContinue || playerUsedItemThisRound) return;
             Button^ button = safe_cast<Button^>(sender);
             int item = safe_cast<int>(button->Tag);
             if (playerItems[item]) return;
@@ -872,6 +894,7 @@ namespace CppCLRWinFormsProject {
                     RedealIfNeeded();
                 statusLabel->Text = L"Round complete. Select an item (optional), then play a card.";
             }
+            roundAwaitingContinue = !gameOver;
             UpdateInterface();
         }
 
