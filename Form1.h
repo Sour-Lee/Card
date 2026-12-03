@@ -394,7 +394,7 @@ namespace CppCLRWinFormsProject {
             itemToolTip->ReshowDelay = 100;
             itemToolTip->AutoPopDelay = 12000;
             array<String^>^ itemIcons = gcnew array<String^>{
-                L"◎", L"◇", L"✂", L"†", L"▣", L"+", L"↻", L"⇄"
+                L"O", L"D", L"X", L"T", L"#", L"+", L"R", L"E"
             };
             for (int i = 0; i < 8; ++i) {
                 int col = i % 2;
@@ -641,7 +641,7 @@ namespace CppCLRWinFormsProject {
         String^ ItemIcon(int index)
         {
             array<String^>^ icons = gcnew array<String^>{
-                L"◎", L"◇", L"✂", L"†", L"▣", L"+", L"↻", L"⇄"
+                L"O", L"D", L"X", L"T", L"#", L"+", L"R", L"E"
             };
             return icons[index];
         }
