@@ -56,6 +56,7 @@ namespace CppCLRWinFormsProject {
         bool gameOver;
         bool playerUsedItemThisRound;
         bool cpuUsedItemThisRound;
+        bool crystalBallActive;
         CardType lastPlayerCard;
         CardType lastCpuCard;
         bool hasLastPlayerCard;
@@ -116,6 +117,7 @@ namespace CppCLRWinFormsProject {
             playerBonusDamage = cpuBonusDamage = 0;
             gameOver = false;
             playerUsedItemThisRound = cpuUsedItemThisRound = false;
+            crystalBallActive = false;
             hasLastPlayerCard = hasLastCpuCard = false;
             Array::Clear(playerItems, 0, playerItems->Length);
             Array::Clear(cpuItems, 0, cpuItems->Length);
@@ -159,9 +161,9 @@ namespace CppCLRWinFormsProject {
 
         String^ CardSymbol(CardType card)
         {
-            if (card == CardType::Rock) return L"✊";
-            if (card == CardType::Paper) return L"✋";
-            return L"✌";
+            if (card == CardType::Rock) return L"R";
+            if (card == CardType::Paper) return L"P";
+            return L"S";
         }
 
         Color CardColor(CardType card)
@@ -183,7 +185,7 @@ namespace CppCLRWinFormsProject {
         void BuildInterface()
         {
             this->SuspendLayout();
-            this->Text = L"Rock–Paper–Scissors: Card Duel";
+            this->Text = L"Rock-Paper-Scissors: Card Duel";
             this->StartPosition = FormStartPosition::CenterScreen;
             this->ClientSize = Drawing::Size(1120, 790);
             this->MinimumSize = Drawing::Size(980, 720);
@@ -191,7 +193,7 @@ namespace CppCLRWinFormsProject {
             this->ForeColor = Color::White;
             this->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Regular);
 
-            Label^ title = MakeLabel(L"ROCK – PAPER – SCISSORS", 28, 18, 650, 42, 23, gold, true);
+            Label^ title = MakeLabel(L"ROCK - PAPER - SCISSORS", 28, 18, 650, 42, 23, gold, true);
             Label^ subtitle = MakeLabel(L"C A R D   D U E L     /     A STRATEGIC CARD BATTLE", 31, 58, 700, 24, 9, muted, false);
             this->Controls->Add(title);
             this->Controls->Add(subtitle);
@@ -216,8 +218,8 @@ namespace CppCLRWinFormsProject {
 
             Panel^ scorePanel = MakePanel(25, 92, 1070, 82);
             this->Controls->Add(scorePanel);
-            playerHpLabel = MakeLabel(L"YOU     ♥ 3 / 3", 48, 111, 300, 35, 18, Color::FromArgb(241, 115, 126), true);
-            cpuHpLabel = MakeLabel(L"CPU     ♥ 3 / 3", 790, 111, 280, 35, 18, Color::FromArgb(241, 115, 126), true);
+            playerHpLabel = MakeLabel(L"YOU     HP 3 / 3", 48, 111, 300, 35, 18, Color::FromArgb(241, 115, 126), true);
+            cpuHpLabel = MakeLabel(L"CPU     HP 3 / 3", 790, 111, 280, 35, 18, Color::FromArgb(241, 115, 126), true);
             roundLabel = MakeLabel(L"ROUND 01", 470, 110, 180, 30, 15, gold, true);
             playerHandCountLabel = MakeLabel(L"5 cards in hand", 50, 145, 250, 18, 9, muted, false);
             cpuHandCountLabel = MakeLabel(L"5 cards in hand", 820, 145, 250, 18, 9, muted, false);
@@ -233,14 +235,17 @@ namespace CppCLRWinFormsProject {
             Label^ you = MakeLabel(L"YOUR CARD", 95, 207, 220, 20, 9, muted, true);
             Label^ versus = MakeLabel(L"VS", 510, 285, 100, 50, 28, gold, true);
             Label^ cpu = MakeLabel(L"CPU CARD", 800, 207, 220, 20, 9, muted, true);
-            you->TextAlign = cpu->TextAlign = ContentAlignment::MiddleCenter;
+            you->TextAlign = ContentAlignment::MiddleCenter;
+            cpu->TextAlign = ContentAlignment::MiddleCenter;
             versus->TextAlign = ContentAlignment::MiddleCenter;
             playerCardDisplay = MakeLabel(L"?", 105, 238, 200, 135, 48, Color::White, true);
             cpuCardDisplay = MakeLabel(L"?", 765, 238, 200, 135, 48, Color::White, true);
             playerCardDisplay->BackColor = panel2;
             cpuCardDisplay->BackColor = panel2;
-            playerCardDisplay->BorderStyle = cpuCardDisplay->BorderStyle = BorderStyle::FixedSingle;
-            playerCardDisplay->TextAlign = cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
+            playerCardDisplay->BorderStyle = BorderStyle::FixedSingle;
+            cpuCardDisplay->BorderStyle = BorderStyle::FixedSingle;
+            playerCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
+            cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
             this->Controls->Add(you);
             this->Controls->Add(versus);
             this->Controls->Add(cpu);
@@ -353,8 +358,8 @@ namespace CppCLRWinFormsProject {
         void UpdateInterface()
         {
             if (playerHpLabel == nullptr) return;
-            playerHpLabel->Text = String::Format(L"YOU     ♥ {0} / 3", playerHp);
-            cpuHpLabel->Text = String::Format(L"CPU     ♥ {0} / 3", cpuHp);
+            playerHpLabel->Text = String::Format(L"YOU     HP {0} / 3", playerHp);
+            cpuHpLabel->Text = String::Format(L"CPU     HP {0} / 3", cpuHp);
             roundLabel->Text = String::Format(L"ROUND {0:00}", roundNumber);
             playerHandCountLabel->Text = String::Format(L"{0} cards in hand", playerHand->Count);
             cpuHandCountLabel->Text = String::Format(L"{0} cards in hand", cpuHand->Count);
@@ -369,7 +374,7 @@ namespace CppCLRWinFormsProject {
                     handButtons[i]->Visible = true;
                 }
                 else {
-                    handButtons[i]->Text = L"—";
+                    handButtons[i]->Text = L"-";
                     handButtons[i]->BackColor = panel2;
                     handButtons[i]->Enabled = false;
                     handButtons[i]->Visible = true;
@@ -381,7 +386,7 @@ namespace CppCLRWinFormsProject {
                 itemButtons[i]->Enabled = !gameOver && !used && !playerUsedItemThisRound;
                 itemButtons[i]->BackColor = used ? Color::FromArgb(55, 56, 62) : panel2;
                 itemButtons[i]->ForeColor = used ? Color::FromArgb(115, 117, 126) : Color::White;
-                itemButtons[i]->Text = (used ? L"✓  " : L"") + itemNames[i];
+                itemButtons[i]->Text = (used ? L"[X]  " : L"") + itemNames[i];
             }
             if (difficultyBox != nullptr) difficultyBox->Enabled = !gameOver;
             playAgainButton->Visible = gameOver;
@@ -419,6 +424,7 @@ namespace CppCLRWinFormsProject {
                 }
                 break;
             case 1:
+                crystalBallActive = true;
                 Log(L"Crystal Ball prepared: an unselected CPU card will be removed after the reveal.");
                 break;
             case 2:
@@ -476,8 +482,9 @@ namespace CppCLRWinFormsProject {
             CardType cpuCard = cpuHand[cpuIndex];
 
             // Crystal Ball removes a different, unselected CPU card.
-            if (playerItems[1] && cpuHand->Count > 1) {
-                List<int> candidates = gcnew List<int>();
+            if (crystalBallActive && cpuHand->Count > 1) {
+                crystalBallActive = false;
+                List<int>^ candidates = gcnew List<int>();
                 for (int i = 0; i < cpuHand->Count; ++i)
                     if (i != cpuIndex) candidates->Add(i);
                 int removeIndex = candidates[rng->Next(candidates->Count)];
@@ -509,7 +516,7 @@ namespace CppCLRWinFormsProject {
             if (outcome == 0) {
                 resultLabel->Text = L"IT'S A TIE";
                 resultLabel->ForeColor = gold;
-                Log(L"You played " + CardName(playerCard) + L"; CPU played " + CardName(cpuCard) + L". Tie — no damage.");
+                Log(L"You played " + CardName(playerCard) + L"; CPU played " + CardName(cpuCard) + L". Tie - no damage.");
                 playerBonusDamage = cpuBonusDamage = 0;
             }
             else if (outcome > 0) {
@@ -534,10 +541,11 @@ namespace CppCLRWinFormsProject {
             ++roundNumber;
             playerUsedItemThisRound = false;
             cpuUsedItemThisRound = false;
+            crystalBallActive = false;
 
             if (playerHp <= 0 || cpuHp <= 0) {
                 gameOver = true;
-                resultLabel->Text = cpuHp <= 0 ? L"VICTORY — YOU DEFEATED THE CPU" : L"DEFEAT — THE CPU WINS";
+                resultLabel->Text = cpuHp <= 0 ? L"VICTORY - YOU DEFEATED THE CPU" : L"DEFEAT - THE CPU WINS";
                 resultLabel->ForeColor = gold;
                 statusLabel->Text = L"Match finished. Press PLAY AGAIN to start a new duel.";
                 Log(cpuHp <= 0 ? L"Victory! You won the duel." : L"Defeat. The CPU won the duel.");
@@ -583,7 +591,7 @@ namespace CppCLRWinFormsProject {
 
             CardType counter = predicted == 0 ? CardType::Paper :
                 (predicted == 1 ? CardType::Scissors : CardType::Rock);
-            List<int> candidates = gcnew List<int>();
+            List<int>^ candidates = gcnew List<int>();
             for (int i = 0; i < cpuHand->Count; ++i)
                 if (cpuHand[i] == counter) candidates->Add(i);
             if (candidates->Count > 0) return candidates[rng->Next(candidates->Count)];
