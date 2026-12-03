@@ -957,10 +957,8 @@ namespace CppCLRWinFormsProject {
         {
             StartNewGame();
             if (playerCardDisplay != nullptr) {
-                playerCardDisplay->Text = L"?";
-                cpuCardDisplay->Text = L"?";
-                playerCardDisplay->BackColor = panel2;
-                cpuCardDisplay->BackColor = panel2;
+                ClearCardImage(playerCardDisplay);
+                ClearCardImage(cpuCardDisplay);
                 resultLabel->Text = L"Choose a card from your hand";
                 resultLabel->ForeColor = gold;
                 statusLabel->Text = L"Tip: items are consumable. Used cards return to the discard pile.";
