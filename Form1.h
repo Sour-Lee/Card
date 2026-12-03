@@ -296,11 +296,6 @@ namespace CppCLRWinFormsProject {
             settingsButton->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
             this->Controls->Add(settingsButton);
 
-            Label^ title = MakeLabel(L"ROCK - PAPER - SCISSORS", 155, 12, 560, 38, 21, gold, true);
-            Label^ subtitle = MakeLabel(L"C A R D   D U E L   /   A STRATEGIC CARD BATTLE", 158, 49, 560, 20, 8.5f, muted, false);
-            this->Controls->Add(title);
-            this->Controls->Add(subtitle);
-
             // LEFT: duel arena. CPU card is above the player card.
             Panel^ arena = MakePanel(22, 82, 700, 400);
             this->Controls->Add(arena);
@@ -577,13 +572,6 @@ namespace CppCLRWinFormsProject {
             }
         }
 
-        void OnReturnHome(Object^ sender, EventArgs^ e)
-        {
-            settingsPanel->Visible = false;
-            homePanel->Visible = true;
-            homePanel->BringToFront();
-        }
-
         void OnStartNewGameFromSettings(Object^ sender, EventArgs^ e)
         {
             if (settingsDifficultyBox->SelectedIndex >= 0)
@@ -606,10 +594,6 @@ namespace CppCLRWinFormsProject {
             homePanel->Dock = DockStyle::Fill;
             homePanel->BackColor = bg;
 
-            Label^ title = MakeLabel(L"ROCK - PAPER - SCISSORS", 170, 150, 780, 62, 31, gold, true);
-            title->TextAlign = ContentAlignment::MiddleCenter;
-            Label^ subtitle = MakeLabel(L"C A R D   D U E L", 170, 215, 780, 34, 15, muted, true);
-            subtitle->TextAlign = ContentAlignment::MiddleCenter;
             Label^ description = MakeLabel(
                 L"A strategic card battle based on the classic game.",
                 170, 270, 780, 30, 11, Color::FromArgb(205, 207, 216), false);
@@ -641,8 +625,6 @@ namespace CppCLRWinFormsProject {
             Label^ footer = MakeLabel(L"Choose a difficulty, then begin your duel.", 170, 650, 780, 24, 9, muted, false);
             footer->TextAlign = ContentAlignment::MiddleCenter;
 
-            homePanel->Controls->Add(title);
-            homePanel->Controls->Add(subtitle);
             homePanel->Controls->Add(description);
             homePanel->Controls->Add(difficultyTitle);
             homePanel->Controls->Add(homeDifficultyBox);
