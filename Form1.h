@@ -671,7 +671,7 @@ namespace CppCLRWinFormsProject {
                     handButtons[i]->Text = CardSymbol(c) + L"\r\n" + CardName(c);
                     handButtons[i]->BackColor = CardColor(c);
                     handButtons[i]->ForeColor = Color::FromArgb(25, 27, 34);
-                    handButtons[i]->Enabled = true;
+                    handButtons[i]->Enabled = !roundAwaitingContinue;
                     // Temporarily remove the selected card from the hand area.
                     handButtons[i]->Visible = (i != selectedCardIndex);
                 }
