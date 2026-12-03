@@ -80,6 +80,9 @@ namespace CppCLRWinFormsProject {
         Button^ playAgainButton;
         Button^ playCardButton;
         Button^ settingsButton;
+        Button^ itemBoxButton;
+        Button^ itemBoxCloseButton;
+        Panel^ itemBoxPanel;
         ToolTip^ itemToolTip;
 
         Color bg; Color panel; Color panel2; Color gold; Color muted;
@@ -128,6 +131,7 @@ namespace CppCLRWinFormsProject {
             playerBonusDamage = cpuBonusDamage = 0;
             gameOver = false;
             if (resultPanel != nullptr) resultPanel->Visible = false;
+            if (itemBoxPanel != nullptr) itemBoxPanel->Visible = false;
             roundAwaitingContinue = false;
             playerUsedItemThisRound = cpuUsedItemThisRound = false;
             crystalBallActive = false;
@@ -395,9 +399,17 @@ namespace CppCLRWinFormsProject {
             battleLog->TabStop = false;
             this->Controls->Add(battleLog);
 
-            Label^ itemTitle = MakeLabel(L"ITEM CARDS", 750, 413, 340, 24, 12, gold, true);
+            itemBoxButton = MakeButton(L"OPEN ITEM BOX", 752, 445, 338, 58, gold, Color::FromArgb(28, 28, 32));
+            itemBoxButton->Font = gcnew Drawing::Font(L"Segoe UI", 12, FontStyle::Bold);
+            itemBoxButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
+            this->Controls->Add(itemBoxButton);
+
+            itemBoxPanel = MakePanel(744, 413, 354, 360);
+            itemBoxPanel->Visible = false;
+            Label^ itemTitle = MakeLabel(L"ITEM BOX / SELECT AN ITEM", 12, 10, 330, 28, 11, gold, true);
             itemTitle->TextAlign = ContentAlignment::MiddleCenter;
-            this->Controls->Add(itemTitle);
+            itemBoxPanel->Controls->Add(itemTitle);
+
             itemButtons = gcnew array<Button^>(8);
             itemToolTip = gcnew ToolTip();
             itemToolTip->InitialDelay = 350;
@@ -409,16 +421,21 @@ namespace CppCLRWinFormsProject {
             for (int i = 0; i < 8; ++i) {
                 int col = i % 2;
                 int row = i / 2;
-                itemButtons[i] = MakeButton(itemIcons[i] + L"\r\n" + itemNames[i],
-                    752 + col * 174, 445 + row * 78, 164, 68, panel2, Color::White);
-                itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 9, FontStyle::Bold);
+                itemButtons[i] = MakeButton(itemIcons[i] + L"  " + itemNames[i],
+                    12 + col * 166, 48 + row * 62, 158, 54, panel2, Color::White);
+                itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 8.5f, FontStyle::Bold);
                 itemButtons[i]->TextAlign = ContentAlignment::MiddleCenter;
                 itemButtons[i]->Tag = i;
                 itemButtons[i]->Click += gcnew EventHandler(this, &Form1::OnItemClick);
                 itemButtons[i]->FlatAppearance->BorderColor = Color::FromArgb(116, 91, 65);
                 itemToolTip->SetToolTip(itemButtons[i], itemNames[i] + L"\r\n" + itemDescriptions[i]);
-                this->Controls->Add(itemButtons[i]);
+                itemBoxPanel->Controls->Add(itemButtons[i]);
             }
+
+            itemBoxCloseButton = MakeButton(L"CLOSE", 102, 302, 150, 42, panel2, Color::White);
+            itemBoxCloseButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxCloseClick);
+            itemBoxPanel->Controls->Add(itemBoxCloseButton);
+            this->Controls->Add(itemBoxPanel);
 
             playAgainButton = MakeButton(L"PLAY AGAIN", 28, 681, 165, 54, gold, Color::FromArgb(28, 28, 32));
             playAgainButton->Visible = false;
@@ -778,14 +795,18 @@ namespace CppCLRWinFormsProject {
                     (roundAwaitingContinue || (selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count));
             }
 
+            bool canUseItem = !gameOver && !roundAwaitingContinue && !playerUsedItemThisRound;
+            itemBoxButton->Enabled = canUseItem;
+            itemBoxButton->Text = playerUsedItemThisRound ? L"ITEM BOX  /  USED THIS ROUND" : L"OPEN ITEM BOX";
             for (int i = 0; i < itemButtons->Length; ++i) {
                 bool used = playerItems[i];
-                itemButtons[i]->Enabled = !gameOver && !roundAwaitingContinue && !used && !playerUsedItemThisRound;
+                itemButtons[i]->Enabled = canUseItem && !used;
                 itemButtons[i]->BackColor = used ? Color::FromArgb(55, 56, 62) : panel2;
                 itemButtons[i]->ForeColor = used ? Color::FromArgb(115, 117, 126) : Color::White;
                 String^ icon = ItemIcon(i);
-                itemButtons[i]->Text = (used ? L"[X]  " : L"") + icon + L"\r\n" + itemNames[i];
+                itemButtons[i]->Text = (used ? L"[USED] " : icon + L"  ") + itemNames[i];
             }
+            if (!canUseItem) itemBoxPanel->Visible = false;
             playAgainButton->Visible = false;
             if (gameOver) ShowEndGameScreen();
         }
@@ -825,6 +846,18 @@ namespace CppCLRWinFormsProject {
 
             if (selectedCardIndex < 0 || selectedCardIndex >= playerHand->Count) return;
             PlayRound(selectedCardIndex);
+        }
+
+        void OnItemBoxClick(Object^ sender, EventArgs^ e)
+        {
+            if (gameOver || roundAwaitingContinue || playerUsedItemThisRound) return;
+            itemBoxPanel->Visible = !itemBoxPanel->Visible;
+            if (itemBoxPanel->Visible) itemBoxPanel->BringToFront();
+        }
+
+        void OnItemBoxCloseClick(Object^ sender, EventArgs^ e)
+        {
+            itemBoxPanel->Visible = false;
         }
 
         void OnItemClick(Object^ sender, EventArgs^ e)
@@ -897,6 +930,7 @@ namespace CppCLRWinFormsProject {
                 }
                 break;
             }
+            itemBoxPanel->Visible = false;
             statusLabel->Text = L"Item used: " + itemNames[item] + L". Choose a card to play.";
             UpdateInterface();
         }
