@@ -228,7 +228,7 @@ namespace CppCLRWinFormsProject {
             you->TextAlign = ContentAlignment::MiddleCenter;
             cpu->TextAlign = ContentAlignment::MiddleCenter;
             versus->TextAlign = ContentAlignment::MiddleCenter;
-            playerCardDisplay = MakeLabel(L"?", 105, 238, 200, 135, 48, Color::White, true);
+            playerCardDisplay = MakeLabel(L"?", 170, 238, 200, 135, 48, Color::White, true);
             cpuCardDisplay = MakeLabel(L"?", 765, 238, 200, 135, 48, Color::White, true);
             playerCardDisplay->BackColor = panel2;
             cpuCardDisplay->BackColor = panel2;
@@ -545,13 +545,14 @@ namespace CppCLRWinFormsProject {
                     handButtons[i]->BackColor = CardColor(c);
                     handButtons[i]->ForeColor = Color::FromArgb(25, 27, 34);
                     handButtons[i]->Enabled = true;
-                    handButtons[i]->Visible = true;
+                    // Temporarily remove the selected card from the hand area.
+                    handButtons[i]->Visible = (i != selectedCardIndex);
                 }
                 else {
                     handButtons[i]->Text = L"-";
                     handButtons[i]->BackColor = panel2;
                     handButtons[i]->Enabled = false;
-                    handButtons[i]->Visible = true;
+                    handButtons[i]->Visible = false;
                 }
             }
 
