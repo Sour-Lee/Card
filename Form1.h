@@ -74,15 +74,15 @@ namespace CppCLRWinFormsProject {
         Label^ cpuCardDisplay;
         Label^ resultLabel;
         Label^ statusLabel;
-        Label^ difficultyLabel;
         TextBox^ battleLog;
-        ComboBox^ difficultyBox;
         Button^ playAgainButton;
-        Button^ newGameButton;
+        Button^ settingsButton;
 
         Color bg; Color panel; Color panel2; Color gold; Color muted;
         Panel^ homePanel;
+        Panel^ settingsPanel;
         ComboBox^ homeDifficultyBox;
+        ComboBox^ settingsDifficultyBox;
 
         void InitializeGame()
         {
@@ -201,23 +201,9 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(title);
             this->Controls->Add(subtitle);
 
-            difficultyLabel = MakeLabel(L"CPU DIFFICULTY", 820, 22, 130, 20, 8, muted, true);
-            difficultyBox = gcnew ComboBox();
-            difficultyBox->DropDownStyle = ComboBoxStyle::DropDownList;
-            difficultyBox->Items->AddRange(gcnew array<Object^>{ L"Easy", L"Normal", L"Hard" });
-            difficultyBox->SelectedIndex = 0;
-            difficultyBox->Location = Point(820, 44);
-            difficultyBox->Size = Drawing::Size(130, 30);
-            difficultyBox->BackColor = panel2;
-            difficultyBox->ForeColor = Color::White;
-            difficultyBox->FlatStyle = FlatStyle::Flat;
-            difficultyBox->SelectedIndexChanged += gcnew EventHandler(this, &Form1::OnDifficultyChanged);
-            this->Controls->Add(difficultyLabel);
-            this->Controls->Add(difficultyBox);
-
-            newGameButton = MakeButton(L"NEW GAME", 970, 42, 125, 34, gold, Color::FromArgb(28, 28, 32));
-            newGameButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
-            this->Controls->Add(newGameButton);
+            settingsButton = MakeButton(L"SETTINGS", 28, 18, 120, 36, panel2, Color::White);
+            settingsButton->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
+            this->Controls->Add(settingsButton);
 
             Panel^ scorePanel = MakePanel(25, 92, 1070, 82);
             this->Controls->Add(scorePanel);
@@ -310,7 +296,97 @@ namespace CppCLRWinFormsProject {
             playAgainButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
             this->Controls->Add(playAgainButton);
 
+            this->KeyPreview = true;
+            this->KeyDown += gcnew KeyEventHandler(this, &Form1::OnFormKeyDown);
+            BuildSettingsScreen();
             this->ResumeLayout(false);
+        }
+
+        void BuildSettingsScreen()
+        {
+            settingsPanel = gcnew Panel();
+            settingsPanel->Size = Drawing::Size(520, 330);
+            settingsPanel->Location = Point(
+                (this->ClientSize.Width - settingsPanel->Width) / 2,
+                (this->ClientSize.Height - settingsPanel->Height) / 2);
+            settingsPanel->BackColor = panel;
+            settingsPanel->BorderStyle = BorderStyle::FixedSingle;
+
+            Label^ title = MakeLabel(L"GAME SETTINGS", 30, 25, 460, 42, 22, gold, true);
+            title->TextAlign = ContentAlignment::MiddleCenter;
+
+            Button^ homeButton = MakeButton(L"RETURN TO HOME", 35, 95, 215, 48, panel2, Color::White);
+            homeButton->Click += gcnew EventHandler(this, &Form1::OnReturnHome);
+
+            Button^ restartButton = MakeButton(L"START NEW GAME", 270, 95, 215, 48, gold, Color::FromArgb(28, 28, 32));
+            restartButton->Click += gcnew EventHandler(this, &Form1::OnStartNewGameFromSettings);
+
+            Label^ difficultyTitle = MakeLabel(L"NEW GAME DIFFICULTY", 35, 180, 450, 28, 11, muted, true);
+            difficultyTitle->TextAlign = ContentAlignment::MiddleCenter;
+
+            settingsDifficultyBox = gcnew ComboBox();
+            settingsDifficultyBox->DropDownStyle = ComboBoxStyle::DropDownList;
+            settingsDifficultyBox->Items->AddRange(gcnew array<Object^>{ L"Easy", L"Normal", L"Hard" });
+            settingsDifficultyBox->SelectedIndex = difficulty;
+            settingsDifficultyBox->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Regular);
+            settingsDifficultyBox->Location = Point(140, 220);
+            settingsDifficultyBox->Size = Drawing::Size(240, 38);
+            settingsDifficultyBox->BackColor = panel2;
+            settingsDifficultyBox->ForeColor = Color::White;
+            settingsDifficultyBox->FlatStyle = FlatStyle::Flat;
+
+            Label^ hint = MakeLabel(L"Difficulty takes effect when starting a new game.", 25, 280, 470, 22, 9, muted, false);
+            hint->TextAlign = ContentAlignment::MiddleCenter;
+
+            settingsPanel->Controls->Add(title);
+            settingsPanel->Controls->Add(homeButton);
+            settingsPanel->Controls->Add(restartButton);
+            settingsPanel->Controls->Add(difficultyTitle);
+            settingsPanel->Controls->Add(settingsDifficultyBox);
+            settingsPanel->Controls->Add(hint);
+            settingsPanel->Visible = false;
+            this->Controls->Add(settingsPanel);
+            settingsPanel->BringToFront();
+        }
+
+        void OnSettingsClick(Object^ sender, EventArgs^ e)
+        {
+            if (homePanel != nullptr && homePanel->Visible) return;
+            settingsPanel->Visible = !settingsPanel->Visible;
+            if (settingsPanel->Visible) settingsPanel->BringToFront();
+        }
+
+        void OnFormKeyDown(Object^ sender, KeyEventArgs^ e)
+        {
+            if (e->KeyCode == Keys::Escape) {
+                if (homePanel != nullptr && homePanel->Visible) return;
+                settingsPanel->Visible = !settingsPanel->Visible;
+                if (settingsPanel->Visible) settingsPanel->BringToFront();
+                e->Handled = true;
+            }
+        }
+
+        void OnReturnHome(Object^ sender, EventArgs^ e)
+        {
+            settingsPanel->Visible = false;
+            homePanel->Visible = true;
+            homePanel->BringToFront();
+        }
+
+        void OnStartNewGameFromSettings(Object^ sender, EventArgs^ e)
+        {
+            if (settingsDifficultyBox->SelectedIndex >= 0)
+                difficulty = settingsDifficultyBox->SelectedIndex;
+            StartNewGame();
+            playerCardDisplay->Text = L"?";
+            cpuCardDisplay->Text = L"?";
+            playerCardDisplay->BackColor = panel2;
+            cpuCardDisplay->BackColor = panel2;
+            resultLabel->Text = L"Choose a card from your hand";
+            resultLabel->ForeColor = gold;
+            statusLabel->Text = L"Tip: items are consumable. Used cards return to the discard pile.";
+            UpdateInterface();
+            settingsPanel->Visible = false;
         }
 
         void BuildHomeScreen()
@@ -370,18 +446,28 @@ namespace CppCLRWinFormsProject {
         {
             if (homeDifficultyBox->SelectedIndex < 0) return;
             difficulty = homeDifficultyBox->SelectedIndex;
-            if (difficultyBox != nullptr)
-                difficultyBox->SelectedIndex = difficulty;
+            if (settingsDifficultyBox != nullptr)
+                settingsDifficultyBox->SelectedIndex = difficulty;
         }
 
         void OnStartGame(Object^ sender, EventArgs^ e)
         {
             if (homeDifficultyBox->SelectedIndex >= 0)
                 difficulty = homeDifficultyBox->SelectedIndex;
-            if (difficultyBox != nullptr)
-                difficultyBox->SelectedIndex = difficulty;
+            if (settingsDifficultyBox != nullptr)
+                settingsDifficultyBox->SelectedIndex = difficulty;
 
-            OnNewGame(nullptr, EventArgs::Empty);
+            StartNewGame();
+            if (playerCardDisplay != nullptr) {
+                playerCardDisplay->Text = L"?";
+                cpuCardDisplay->Text = L"?";
+                playerCardDisplay->BackColor = panel2;
+                cpuCardDisplay->BackColor = panel2;
+                resultLabel->Text = L"Choose a card from your hand";
+                resultLabel->ForeColor = gold;
+                statusLabel->Text = L"Tip: items are consumable. Used cards return to the discard pile.";
+                UpdateInterface();
+            }
             homePanel->Visible = false;
         }
 
@@ -468,7 +554,6 @@ namespace CppCLRWinFormsProject {
                 itemButtons[i]->ForeColor = used ? Color::FromArgb(115, 117, 126) : Color::White;
                 itemButtons[i]->Text = (used ? L"[X]  " : L"") + itemNames[i];
             }
-            if (difficultyBox != nullptr) difficultyBox->Enabled = !gameOver;
             playAgainButton->Visible = gameOver;
         }
 
@@ -693,17 +778,8 @@ namespace CppCLRWinFormsProject {
             Log(L"A hand ran out. Remaining cards and the discard pile were shuffled and redealt at random.");
         }
 
-        void OnDifficultyChanged(Object^ sender, EventArgs^ e)
-        {
-            if (difficultyBox->SelectedIndex >= 0)
-                difficulty = difficultyBox->SelectedIndex;
-            if (statusLabel != nullptr)
-                statusLabel->Text = L"CPU difficulty: " + safe_cast<String^>(difficultyBox->SelectedItem) + L".";
-        }
-
         void OnNewGame(Object^ sender, EventArgs^ e)
         {
-            difficulty = difficultyBox == nullptr ? 0 : Math::Max(0, difficultyBox->SelectedIndex);
             StartNewGame();
             if (playerCardDisplay != nullptr) {
                 playerCardDisplay->Text = L"?";
