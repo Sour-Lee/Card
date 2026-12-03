@@ -491,10 +491,6 @@ namespace CppCLRWinFormsProject {
             array<CardType>^ order = gcnew array<CardType>{
                 CardType::Rock, CardType::Paper, CardType::Scissors
             };
-            array<String^>^ names = gcnew array<String^>{
-                L"ROCK", L"PAPER", L"SCISSORS"
-            };
-
             initialPlayerCardDisplays = gcnew array<Label^>(3);
             initialCpuCardDisplays = gcnew array<Label^>(3);
             initialPlayerCountLabels = gcnew array<Label^>(3);
@@ -511,7 +507,7 @@ namespace CppCLRWinFormsProject {
             for (int i = 0; i < 3; ++i) {
                 int x = 115 + i * 190;
 
-                initialCpuCardDisplays[i] = MakeLabel(L"", x, 108, 130, 91, 10, Color::White, true);
+                initialCpuCardDisplays[i] = MakeLabel(L"", x, 108, 150, 105, 10, Color::White, true);
                 initialCpuCardDisplays[i]->BorderStyle = BorderStyle::FixedSingle;
                 initialCompositionPanel->Controls->Add(initialCpuCardDisplays[i]);
 
@@ -519,7 +515,7 @@ namespace CppCLRWinFormsProject {
                 initialCpuCountLabels[i]->TextAlign = ContentAlignment::MiddleCenter;
                 initialCompositionPanel->Controls->Add(initialCpuCountLabels[i]);
 
-                initialPlayerCardDisplays[i] = MakeLabel(L"", x, 298, 130, 91, 10, Color::White, true);
+                initialPlayerCardDisplays[i] = MakeLabel(L"", x, 298, 150, 105, 10, Color::White, true);
                 initialPlayerCardDisplays[i]->BorderStyle = BorderStyle::FixedSingle;
                 initialCompositionPanel->Controls->Add(initialPlayerCardDisplays[i]);
 
