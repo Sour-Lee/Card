@@ -496,13 +496,9 @@ namespace CppCLRWinFormsProject {
             initialPlayerCountLabels = gcnew array<Label^>(3);
             initialCpuCountLabels = gcnew array<Label^>(3);
 
-            Label^ cpuTitle = MakeLabel(L"CPU INITIAL HAND", 45, 78, 670, 24, 11, muted, true);
+            Label^ cpuTitle = MakeLabel(L"COMBINED INITIAL DECK", 45, 78, 670, 24, 11, muted, true);
             cpuTitle->TextAlign = ContentAlignment::MiddleCenter;
             initialCompositionPanel->Controls->Add(cpuTitle);
-
-            Label^ playerTitle = MakeLabel(L"YOUR INITIAL HAND", 45, 268, 670, 24, 11, muted, true);
-            playerTitle->TextAlign = ContentAlignment::MiddleCenter;
-            initialCompositionPanel->Controls->Add(playerTitle);
 
             for (int i = 0; i < 3; ++i) {
                 int x = 115 + i * 190;
@@ -511,17 +507,17 @@ namespace CppCLRWinFormsProject {
                 initialCpuCardDisplays[i]->BorderStyle = BorderStyle::FixedSingle;
                 initialCompositionPanel->Controls->Add(initialCpuCardDisplays[i]);
 
-                initialCpuCountLabels[i] = MakeLabel(L"", x, 202, 130, 24, 11, Color::White, true);
+                initialCpuCountLabels[i] = MakeLabel(L"", x, 225, 130, 24, 11, Color::White, true);
                 initialCpuCountLabels[i]->TextAlign = ContentAlignment::MiddleCenter;
                 initialCompositionPanel->Controls->Add(initialCpuCountLabels[i]);
 
                 initialPlayerCardDisplays[i] = MakeLabel(L"", x, 298, 150, 105, 10, Color::White, true);
                 initialPlayerCardDisplays[i]->BorderStyle = BorderStyle::FixedSingle;
-                initialCompositionPanel->Controls->Add(initialPlayerCardDisplays[i]);
+                initialPlayerCardDisplays[i]->Visible = false;
 
                 initialPlayerCountLabels[i] = MakeLabel(L"", x, 392, 130, 24, 11, Color::White, true);
                 initialPlayerCountLabels[i]->TextAlign = ContentAlignment::MiddleCenter;
-                initialCompositionPanel->Controls->Add(initialPlayerCountLabels[i]);
+                initialPlayerCountLabels[i]->Visible = false;
             }
 
             initialCompositionConfirmButton = MakeButton(
@@ -541,11 +537,9 @@ namespace CppCLRWinFormsProject {
             };
             for (int i = 0; i < 3; ++i) {
                 ShowCardImage(initialCpuCardDisplays[i], order[i]);
-                ShowCardImage(initialPlayerCardDisplays[i], order[i]);
-                initialCpuCountLabels[i]->Text = String::Format(L"CPU: {0}",
-                    cpuInitialCounts[static_cast<int>(order[i])]);
-                initialPlayerCountLabels[i]->Text = String::Format(L"YOU: {0}",
-                    playerInitialCounts[static_cast<int>(order[i])]);
+                int cardType = static_cast<int>(order[i]);
+                initialCpuCountLabels[i]->Text = String::Format(L"TOTAL: {0}",
+                    cpuInitialCounts[cardType] + playerInitialCounts[cardType]);
             }
             initialCompositionPanel->Visible = true;
             initialCompositionPanel->BringToFront();
