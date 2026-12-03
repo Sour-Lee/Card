@@ -418,6 +418,14 @@ namespace CppCLRWinFormsProject {
             this->KeyPreview = true;
             this->KeyDown += gcnew KeyEventHandler(this, &Form1::OnFormKeyDown);
             BuildSettingsScreen();
+
+            // Explicitly place decorative background panels behind all sibling controls.
+            // This prevents panels from covering card displays, labels, buttons, and the log.
+            arena->SendToBack();
+            portraitPanel->SendToBack();
+            logPanel->SendToBack();
+            settingsPanel->BringToFront();
+
             this->ResumeLayout(false);
         }
 
