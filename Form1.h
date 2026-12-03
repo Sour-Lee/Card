@@ -65,6 +65,7 @@ namespace CppCLRWinFormsProject {
         bool hasLastCpuCard;
         array<int>^ playerHistory;
         array<int>^ cpuHistory;
+        array<int>^ usedDeckCounts;
 
         Label^ playerHpLabel;
         Label^ cpuHpLabel;
@@ -96,6 +97,7 @@ namespace CppCLRWinFormsProject {
             cpuItems = gcnew array<bool>(8);
             playerHistory = gcnew array<int>(3);
             cpuHistory = gcnew array<int>(3);
+            usedDeckCounts = gcnew array<int>(3);
             itemNames = gcnew array<String^>{
                 L"Magnifying Glass", L"Crystal Ball", L"Card Cutter", L"Cursed Dagger",
                 L"Shield", L"Health Potion", L"Transformer", L"Exchanger"
@@ -130,6 +132,7 @@ namespace CppCLRWinFormsProject {
             Array::Clear(cpuItems, 0, cpuItems->Length);
             Array::Clear(playerHistory, 0, playerHistory->Length);
             Array::Clear(cpuHistory, 0, cpuHistory->Length);
+            Array::Clear(usedDeckCounts, 0, usedDeckCounts->Length);
             playerHand->Clear();
             cpuHand->Clear();
             discardPile->Clear();
@@ -372,19 +375,20 @@ namespace CppCLRWinFormsProject {
 
             Panel^ logPanel = MakePanel(744, 194, 354, 205);
             this->Controls->Add(logPanel);
-            Label^ logTitle = MakeLabel(L"BATTLE LOG", 760, 203, 320, 22, 11, gold, true);
+            Label^ logTitle = MakeLabel(L"SHARED STARTING DECK / USED CARDS", 752, 203, 338, 22, 9.5f, gold, true);
             logTitle->TextAlign = ContentAlignment::MiddleCenter;
             this->Controls->Add(logTitle);
             battleLog = gcnew TextBox();
             battleLog->Multiline = true;
             battleLog->ReadOnly = true;
-            battleLog->ScrollBars = ScrollBars::Vertical;
+            battleLog->ScrollBars = ScrollBars::None;
             battleLog->BorderStyle = BorderStyle::None;
             battleLog->BackColor = panel;
             battleLog->ForeColor = Color::FromArgb(220, 222, 230);
-            battleLog->Font = gcnew Drawing::Font(L"Consolas", 8.5f);
+            battleLog->Font = gcnew Drawing::Font(L"Consolas", 10, FontStyle::Bold);
             battleLog->Location = Point(758, 231);
             battleLog->Size = Drawing::Size(326, 155);
+            battleLog->TabStop = false;
             this->Controls->Add(battleLog);
 
             Label^ itemTitle = MakeLabel(L"ITEM CARDS", 750, 413, 340, 24, 12, gold, true);
@@ -642,10 +646,31 @@ namespace CppCLRWinFormsProject {
             return b;
         }
 
-        void Log(String^ message)
+        void UpdateDeckTracker()
         {
             if (battleLog == nullptr) return;
-            battleLog->AppendText(String::Format(L"[R{0:00}] {1}\r\n", roundNumber, message));
+
+            // Shared starting deck: 3 Rocks, 4 Papers, and 3 Scissors.
+            // [X] marks a card that has already been played.
+            array<String^>^ names = gcnew array<String^>{ L"ROCK     ", L"PAPER    ", L"SCISSORS " };
+            array<String^>^ symbols = gcnew array<String^>{ L"R", L"P", L"S" };
+            array<int>^ totals = gcnew array<int>{ 3, 4, 3 };
+            String^ view = L"Combined 10-card deck\\r\\n";
+            for (int type = 0; type < 3; ++type) {
+                view += names[type];
+                int used = Math::Min(totals[type], usedDeckCounts[type]);
+                for (int i = 0; i < totals[type]; ++i)
+                    view += (i < used ? L" [X]" : L" [" + symbols[type] + L"]");
+                view += String::Format(L"   {0}/{1} used\\r\\n", used, totals[type]);
+            }
+            view += L"[X] = already played   [R/P/S] = not played";
+            battleLog->Text = view;
+        }
+
+        void Log(String^ message)
+        {
+            // This panel now tracks used cards instead of battle events.
+            UpdateDeckTracker();
         }
 
         String^ ItemIcon(int index)
@@ -659,6 +684,7 @@ namespace CppCLRWinFormsProject {
         void UpdateInterface()
         {
             if (playerHpLabel == nullptr) return;
+            UpdateDeckTracker();
             playerHpLabel->Text = String::Format(L"PLAYER HP: {0} / 3", playerHp);
             cpuHpLabel->Text = String::Format(L"CPU HP: {0} / 3", cpuHp);
             roundLabel->Text = String::Format(L"ROUND {0:00}", roundNumber);
@@ -841,6 +867,8 @@ namespace CppCLRWinFormsProject {
             cpuHand->RemoveAt(cpuIndex);
             discardPile->Add(playerCard);
             discardPile->Add(cpuCard);
+            ++usedDeckCounts[static_cast<int>(playerCard)];
+            ++usedDeckCounts[static_cast<int>(cpuCard)];
 
             ShowCardImage(playerCardDisplay, playerCard);
             ShowCardImage(cpuCardDisplay, cpuCard);
@@ -950,6 +978,7 @@ namespace CppCLRWinFormsProject {
             for (int i = 0; i < discardPile->Count; ++i)
                 (i < split ? playerHand : cpuHand)->Add(discardPile[i]);
             discardPile->Clear();
+            Array::Clear(usedDeckCounts, 0, usedDeckCounts->Length);
             Log(L"A hand ran out. Remaining cards and the discard pile were shuffled and redealt at random.");
         }
 
