@@ -1,59 +1,640 @@
 #pragma once
 
+#include <algorithm>
+
 namespace CppCLRWinFormsProject {
 
-	using namespace System;
-	using namespace System::ComponentModel;
-	using namespace System::Collections;
-	using namespace System::Windows::Forms;
-	using namespace System::Data;
-	using namespace System::Drawing;
+    using namespace System;
+    using namespace System::Collections::Generic;
+    using namespace System::Drawing;
+    using namespace System::Windows::Forms;
 
-	/// <summary>
-	/// Summary for Form1
-	/// </summary>
-	public ref class Form1 : public System::Windows::Forms::Form
-	{
-	public:
-		Form1(void)
-		{
-			InitializeComponent();
-			//
-			//TODO: Add the constructor code here
-			//
-		}
+    public enum class CardType { Rock, Paper, Scissors };
 
-	protected:
-		/// <summary>
-		/// Clean up any resources being used.
-		/// </summary>
-		~Form1()
-		{
-			if (components)
-			{
-				delete components;
-			}
-		}
+    public ref class Form1 : public Form
+    {
+    public:
+        Form1()
+        {
+            rng = gcnew Random();
+            bg = Color::FromArgb(24, 25, 32); panel = Color::FromArgb(36, 38, 48);
+            panel2 = Color::FromArgb(48, 50, 62); gold = Color::FromArgb(218, 174, 96);
+            muted = Color::FromArgb(174, 178, 192);
+            InitializeGame();
+            BuildInterface();
+            UpdateInterface();
+        }
 
-	private:
-		/// <summary>
-		/// Required designer variable.
-		/// </summary>
-		System::ComponentModel::Container ^components;
+    protected:
+        ~Form1()
+        {
+            if (components) delete components;
+        }
 
-#pragma region Windows Form Designer generated code
-		/// <summary>
-		/// Required method for Designer support - do not modify
-		/// the contents of this method with the code editor.
-		/// </summary>
-		void InitializeComponent(void)
-		{
-			this->components = gcnew System::ComponentModel::Container();
-			this->Size = System::Drawing::Size(300,300);
-			this->Text = L"Form1";
-			this->Padding = System::Windows::Forms::Padding(0);
-			this->AutoScaleMode = System::Windows::Forms::AutoScaleMode::Font;
-		}
-#pragma endregion
-	};
+    private:
+        System::ComponentModel::Container^ components;
+        Random^ rng;
+        List<CardType>^ playerHand;
+        List<CardType>^ cpuHand;
+        List<CardType>^ discardPile;
+        array<bool>^ playerItems;
+        array<bool>^ cpuItems;
+        array<String^>^ itemNames;
+        array<String^>^ itemDescriptions;
+        array<Button^>^ handButtons;
+        array<Button^>^ itemButtons;
+
+        int playerHp;
+        int cpuHp;
+        int roundNumber;
+        int selectedCardIndex;
+        int difficulty; // 0 = Easy, 1 = Normal, 2 = Hard
+        int playerShield;
+        int cpuShield;
+        int playerBonusDamage;
+        int cpuBonusDamage;
+        bool gameOver;
+        bool playerUsedItemThisRound;
+        bool cpuUsedItemThisRound;
+        bool crystalBallActive;
+        CardType lastPlayerCard;
+        CardType lastCpuCard;
+        bool hasLastPlayerCard;
+        bool hasLastCpuCard;
+        array<int>^ playerHistory;
+        array<int>^ cpuHistory;
+
+        Label^ playerHpLabel;
+        Label^ cpuHpLabel;
+        Label^ roundLabel;
+        Label^ playerHandCountLabel;
+        Label^ cpuHandCountLabel;
+        Label^ playerCardDisplay;
+        Label^ cpuCardDisplay;
+        Label^ resultLabel;
+        Label^ statusLabel;
+        Label^ difficultyLabel;
+        TextBox^ battleLog;
+        ComboBox^ difficultyBox;
+        Button^ playAgainButton;
+        Button^ newGameButton;
+
+        Color bg; Color panel; Color panel2; Color gold; Color muted;
+
+        void InitializeGame()
+        {
+            playerHand = gcnew List<CardType>();
+            cpuHand = gcnew List<CardType>();
+            discardPile = gcnew List<CardType>();
+            playerItems = gcnew array<bool>(8);
+            cpuItems = gcnew array<bool>(8);
+            playerHistory = gcnew array<int>(3);
+            cpuHistory = gcnew array<int>(3);
+            itemNames = gcnew array<String^>{
+                L"Magnifying Glass", L"Crystal Ball", L"Card Cutter", L"Cursed Dagger",
+                L"Shield", L"Health Potion", L"Transformer", L"Exchanger"
+            };
+            itemDescriptions = gcnew array<String^>{
+                L"Reveal one random card in the opponent's hand.",
+                L"Remove one unselected card from the opponent's hand this round.",
+                L"Remove one random card from the opponent's hand.",
+                L"Deal +1 damage if your next round is a win.",
+                L"Block the next damage you receive.",
+                L"Restore 1 HP (maximum 3).",
+                L"Change one random card in your hand.",
+                L"Exchange one random card with the opponent."
+            };
+            StartNewGame();
+        }
+
+        void StartNewGame()
+        {
+            playerHp = 3;
+            cpuHp = 3;
+            roundNumber = 1;
+            selectedCardIndex = -1;
+            playerShield = cpuShield = 0;
+            playerBonusDamage = cpuBonusDamage = 0;
+            gameOver = false;
+            playerUsedItemThisRound = cpuUsedItemThisRound = false;
+            crystalBallActive = false;
+            hasLastPlayerCard = hasLastCpuCard = false;
+            Array::Clear(playerItems, 0, playerItems->Length);
+            Array::Clear(cpuItems, 0, cpuItems->Length);
+            Array::Clear(playerHistory, 0, playerHistory->Length);
+            Array::Clear(cpuHistory, 0, cpuHistory->Length);
+            playerHand->Clear();
+            cpuHand->Clear();
+            discardPile->Clear();
+
+            // One shared 10-card deck: 3 Rock, 3 Scissors, 4 Paper.
+            List<CardType>^ deck = gcnew List<CardType>();
+            for (int i = 0; i < 3; ++i) deck->Add(CardType::Rock);
+            for (int i = 0; i < 3; ++i) deck->Add(CardType::Scissors);
+            for (int i = 0; i < 4; ++i) deck->Add(CardType::Paper);
+            Shuffle(deck);
+            for (int i = 0; i < deck->Count; ++i)
+                (i < 5 ? playerHand : cpuHand)->Add(deck[i]);
+
+            if (battleLog != nullptr)
+                battleLog->Clear();
+            Log(L"New duel started. The shared 10-card deck has been shuffled and dealt.");
+            Log(L"You and the CPU each have 3 HP. Choose a card to begin.");
+        }
+
+        void Shuffle(List<CardType>^ cards)
+        {
+            for (int i = cards->Count - 1; i > 0; --i) {
+                int j = rng->Next(i + 1);
+                CardType temp = cards[i];
+                cards[i] = cards[j];
+                cards[j] = temp;
+            }
+        }
+
+        String^ CardName(CardType card)
+        {
+            if (card == CardType::Rock) return L"ROCK";
+            if (card == CardType::Paper) return L"PAPER";
+            return L"SCISSORS";
+        }
+
+        String^ CardSymbol(CardType card)
+        {
+            if (card == CardType::Rock) return L"R";
+            if (card == CardType::Paper) return L"P";
+            return L"S";
+        }
+
+        Color CardColor(CardType card)
+        {
+            if (card == CardType::Rock) return Color::FromArgb(111, 130, 153);
+            if (card == CardType::Paper) return Color::FromArgb(190, 166, 119);
+            return Color::FromArgb(164, 111, 123);
+        }
+
+        int CompareCards(CardType a, CardType b)
+        {
+            if (a == b) return 0;
+            if ((a == CardType::Rock && b == CardType::Scissors) ||
+                (a == CardType::Scissors && b == CardType::Paper) ||
+                (a == CardType::Paper && b == CardType::Rock)) return 1;
+            return -1;
+        }
+
+        void BuildInterface()
+        {
+            this->SuspendLayout();
+            this->Text = L"Rock-Paper-Scissors: Card Duel";
+            this->StartPosition = FormStartPosition::CenterScreen;
+            this->ClientSize = Drawing::Size(1120, 790);
+            this->MinimumSize = Drawing::Size(980, 720);
+            this->BackColor = bg;
+            this->ForeColor = Color::White;
+            this->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Regular);
+
+            Label^ title = MakeLabel(L"ROCK - PAPER - SCISSORS", 28, 18, 650, 42, 23, gold, true);
+            Label^ subtitle = MakeLabel(L"C A R D   D U E L     /     A STRATEGIC CARD BATTLE", 31, 58, 700, 24, 9, muted, false);
+            this->Controls->Add(title);
+            this->Controls->Add(subtitle);
+
+            difficultyLabel = MakeLabel(L"CPU DIFFICULTY", 820, 22, 130, 20, 8, muted, true);
+            difficultyBox = gcnew ComboBox();
+            difficultyBox->DropDownStyle = ComboBoxStyle::DropDownList;
+            difficultyBox->Items->AddRange(gcnew array<Object^>{ L"Easy", L"Normal", L"Hard" });
+            difficultyBox->SelectedIndex = 0;
+            difficultyBox->Location = Point(820, 44);
+            difficultyBox->Size = Drawing::Size(130, 30);
+            difficultyBox->BackColor = panel2;
+            difficultyBox->ForeColor = Color::White;
+            difficultyBox->FlatStyle = FlatStyle::Flat;
+            difficultyBox->SelectedIndexChanged += gcnew EventHandler(this, &Form1::OnDifficultyChanged);
+            this->Controls->Add(difficultyLabel);
+            this->Controls->Add(difficultyBox);
+
+            newGameButton = MakeButton(L"NEW GAME", 970, 42, 125, 34, gold, Color::FromArgb(28, 28, 32));
+            newGameButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
+            this->Controls->Add(newGameButton);
+
+            Panel^ scorePanel = MakePanel(25, 92, 1070, 82);
+            this->Controls->Add(scorePanel);
+            playerHpLabel = MakeLabel(L"YOU     HP 3 / 3", 48, 111, 300, 35, 18, Color::FromArgb(241, 115, 126), true);
+            cpuHpLabel = MakeLabel(L"CPU     HP 3 / 3", 790, 111, 280, 35, 18, Color::FromArgb(241, 115, 126), true);
+            roundLabel = MakeLabel(L"ROUND 01", 470, 110, 180, 30, 15, gold, true);
+            playerHandCountLabel = MakeLabel(L"5 cards in hand", 50, 145, 250, 18, 9, muted, false);
+            cpuHandCountLabel = MakeLabel(L"5 cards in hand", 820, 145, 250, 18, 9, muted, false);
+            roundLabel->TextAlign = ContentAlignment::MiddleCenter;
+            this->Controls->Add(playerHpLabel);
+            this->Controls->Add(cpuHpLabel);
+            this->Controls->Add(roundLabel);
+            this->Controls->Add(playerHandCountLabel);
+            this->Controls->Add(cpuHandCountLabel);
+
+            Panel^ arena = MakePanel(25, 190, 1070, 220);
+            this->Controls->Add(arena);
+            Label^ you = MakeLabel(L"YOUR CARD", 95, 207, 220, 20, 9, muted, true);
+            Label^ versus = MakeLabel(L"VS", 510, 285, 100, 50, 28, gold, true);
+            Label^ cpu = MakeLabel(L"CPU CARD", 800, 207, 220, 20, 9, muted, true);
+            you->TextAlign = ContentAlignment::MiddleCenter;
+            cpu->TextAlign = ContentAlignment::MiddleCenter;
+            versus->TextAlign = ContentAlignment::MiddleCenter;
+            playerCardDisplay = MakeLabel(L"?", 105, 238, 200, 135, 48, Color::White, true);
+            cpuCardDisplay = MakeLabel(L"?", 765, 238, 200, 135, 48, Color::White, true);
+            playerCardDisplay->BackColor = panel2;
+            cpuCardDisplay->BackColor = panel2;
+            playerCardDisplay->BorderStyle = BorderStyle::FixedSingle;
+            cpuCardDisplay->BorderStyle = BorderStyle::FixedSingle;
+            playerCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
+            cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
+            this->Controls->Add(you);
+            this->Controls->Add(versus);
+            this->Controls->Add(cpu);
+            this->Controls->Add(playerCardDisplay);
+            this->Controls->Add(cpuCardDisplay);
+
+            resultLabel = MakeLabel(L"Choose a card from your hand", 330, 350, 460, 32, 13, gold, true);
+            resultLabel->TextAlign = ContentAlignment::MiddleCenter;
+            arena->Controls->Add(resultLabel);
+            // Move result label into arena's coordinate system.
+            resultLabel->Location = Point(305, 175);
+
+            Label^ handTitle = MakeLabel(L"YOUR HAND  /  SELECT ONE CARD", 30, 425, 500, 24, 10, muted, true);
+            this->Controls->Add(handTitle);
+            handButtons = gcnew array<Button^>(5);
+            for (int i = 0; i < 5; ++i) {
+                handButtons[i] = MakeButton(L"", 30 + i * 142, 454, 128, 112, panel2, Color::White);
+                handButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI Symbol", 15, FontStyle::Bold);
+                handButtons[i]->TextAlign = ContentAlignment::MiddleCenter;
+                handButtons[i]->Tag = i;
+                handButtons[i]->Click += gcnew EventHandler(this, &Form1::OnHandCardClick);
+                this->Controls->Add(handButtons[i]);
+            }
+
+            Label^ itemTitle = MakeLabel(L"ITEMS  /  ONE CONSUMABLE PER ROUND", 30, 584, 600, 22, 10, muted, true);
+            this->Controls->Add(itemTitle);
+            itemButtons = gcnew array<Button^>(8);
+            for (int i = 0; i < 8; ++i) {
+                int col = i % 4;
+                int row = i / 4;
+                itemButtons[i] = MakeButton(itemNames[i], 30 + col * 270, 612 + row * 42, 254, 34, panel2, Color::White);
+                itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 8.5f, FontStyle::Bold);
+                itemButtons[i]->Tag = i;
+                itemButtons[i]->Click += gcnew EventHandler(this, &Form1::OnItemClick);
+                itemButtons[i]->FlatAppearance->BorderColor = Color::FromArgb(83, 86, 101);
+                this->Controls->Add(itemButtons[i]);
+            }
+
+            Panel^ logPanel = MakePanel(850, 425, 245, 160);
+            this->Controls->Add(logPanel);
+            Label^ logTitle = MakeLabel(L"BATTLE LOG", 865, 436, 210, 20, 9, gold, true);
+            this->Controls->Add(logTitle);
+            battleLog = gcnew TextBox();
+            battleLog->Multiline = true;
+            battleLog->ReadOnly = true;
+            battleLog->ScrollBars = ScrollBars::Vertical;
+            battleLog->BorderStyle = BorderStyle::None;
+            battleLog->BackColor = panel;
+            battleLog->ForeColor = Color::FromArgb(220, 222, 230);
+            battleLog->Font = gcnew Drawing::Font(L"Consolas", 8.5f);
+            battleLog->Location = Point(862, 461);
+            battleLog->Size = Drawing::Size(220, 110);
+            this->Controls->Add(battleLog);
+
+            statusLabel = MakeLabel(L"Tip: items are consumable. Used cards return to the discard pile.", 30, 716, 800, 24, 9, muted, false);
+            this->Controls->Add(statusLabel);
+            playAgainButton = MakeButton(L"PLAY AGAIN", 930, 710, 165, 42, gold, Color::FromArgb(28, 28, 32));
+            playAgainButton->Visible = false;
+            playAgainButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
+            this->Controls->Add(playAgainButton);
+
+            this->ResumeLayout(false);
+        }
+
+        Panel^ MakePanel(int x, int y, int w, int h)
+        {
+            Panel^ p = gcnew Panel();
+            p->Location = Point(x, y);
+            p->Size = Drawing::Size(w, h);
+            p->BackColor = panel;
+            p->BorderStyle = BorderStyle::FixedSingle;
+            return p;
+        }
+
+        Label^ MakeLabel(String^ text, int x, int y, int w, int h, float size, Color color, bool bold)
+        {
+            Label^ l = gcnew Label();
+            l->Text = text;
+            l->Location = Point(x, y);
+            l->Size = Drawing::Size(w, h);
+            l->ForeColor = color;
+            l->BackColor = Color::Transparent;
+            l->Font = gcnew Drawing::Font(L"Segoe UI", size, bold ? FontStyle::Bold : FontStyle::Regular);
+            l->TextAlign = ContentAlignment::MiddleLeft;
+            return l;
+        }
+
+        Button^ MakeButton(String^ text, int x, int y, int w, int h, Color back, Color fore)
+        {
+            Button^ b = gcnew Button();
+            b->Text = text;
+            b->Location = Point(x, y);
+            b->Size = Drawing::Size(w, h);
+            b->BackColor = back;
+            b->ForeColor = fore;
+            b->FlatStyle = FlatStyle::Flat;
+            b->FlatAppearance->BorderColor = Color::FromArgb(87, 89, 104);
+            b->FlatAppearance->MouseOverBackColor = Color::FromArgb(72, 70, 75);
+            b->Cursor = Cursors::Hand;
+            b->UseVisualStyleBackColor = false;
+            return b;
+        }
+
+        void Log(String^ message)
+        {
+            if (battleLog == nullptr) return;
+            battleLog->AppendText(String::Format(L"[R{0:00}] {1}\r\n", roundNumber, message));
+        }
+
+        void UpdateInterface()
+        {
+            if (playerHpLabel == nullptr) return;
+            playerHpLabel->Text = String::Format(L"YOU     HP {0} / 3", playerHp);
+            cpuHpLabel->Text = String::Format(L"CPU     HP {0} / 3", cpuHp);
+            roundLabel->Text = String::Format(L"ROUND {0:00}", roundNumber);
+            playerHandCountLabel->Text = String::Format(L"{0} cards in hand", playerHand->Count);
+            cpuHandCountLabel->Text = String::Format(L"{0} cards in hand", cpuHand->Count);
+
+            for (int i = 0; i < handButtons->Length; ++i) {
+                if (i < playerHand->Count && !gameOver) {
+                    CardType c = playerHand[i];
+                    handButtons[i]->Text = CardSymbol(c) + L"\r\n" + CardName(c);
+                    handButtons[i]->BackColor = CardColor(c);
+                    handButtons[i]->ForeColor = Color::FromArgb(25, 27, 34);
+                    handButtons[i]->Enabled = true;
+                    handButtons[i]->Visible = true;
+                }
+                else {
+                    handButtons[i]->Text = L"-";
+                    handButtons[i]->BackColor = panel2;
+                    handButtons[i]->Enabled = false;
+                    handButtons[i]->Visible = true;
+                }
+            }
+
+            for (int i = 0; i < itemButtons->Length; ++i) {
+                bool used = playerItems[i];
+                itemButtons[i]->Enabled = !gameOver && !used && !playerUsedItemThisRound;
+                itemButtons[i]->BackColor = used ? Color::FromArgb(55, 56, 62) : panel2;
+                itemButtons[i]->ForeColor = used ? Color::FromArgb(115, 117, 126) : Color::White;
+                itemButtons[i]->Text = (used ? L"[X]  " : L"") + itemNames[i];
+            }
+            if (difficultyBox != nullptr) difficultyBox->Enabled = !gameOver;
+            playAgainButton->Visible = gameOver;
+        }
+
+        void OnHandCardClick(Object^ sender, EventArgs^ e)
+        {
+            if (gameOver) return;
+            Button^ button = safe_cast<Button^>(sender);
+            int index = safe_cast<int>(button->Tag);
+            if (index < 0 || index >= playerHand->Count) return;
+            PlayRound(index);
+        }
+
+        void OnItemClick(Object^ sender, EventArgs^ e)
+        {
+            if (gameOver || playerUsedItemThisRound) return;
+            Button^ button = safe_cast<Button^>(sender);
+            int item = safe_cast<int>(button->Tag);
+            if (playerItems[item]) return;
+            if (item == 5 && playerHp >= 3) {
+                statusLabel->Text = L"Your HP is already full.";
+                return;
+            }
+            if (item == 6 && playerHand->Count == 0) return;
+            if (item == 7 && (playerHand->Count == 0 || cpuHand->Count == 0)) return;
+
+            playerItems[item] = true;
+            playerUsedItemThisRound = true;
+            switch (item) {
+            case 0:
+                if (cpuHand->Count > 0) {
+                    int i = rng->Next(cpuHand->Count);
+                    Log(L"Magnifying Glass reveals one CPU card: " + CardName(cpuHand[i]) + L".");
+                }
+                break;
+            case 1:
+                crystalBallActive = true;
+                Log(L"Crystal Ball prepared: an unselected CPU card will be removed after the reveal.");
+                break;
+            case 2:
+                if (cpuHand->Count > 0) {
+                    int i = rng->Next(cpuHand->Count);
+                    CardType removed = cpuHand[i];
+                    cpuHand->RemoveAt(i);
+                    discardPile->Add(removed);
+                    Log(L"Card Cutter removed one card from the CPU hand.");
+                }
+                break;
+            case 3:
+                playerBonusDamage = 1;
+                Log(L"Cursed Dagger armed: +1 damage on your next win.");
+                break;
+            case 4:
+                playerShield = 1;
+                Log(L"Shield activated: the next damage you take is blocked.");
+                break;
+            case 5:
+                playerHp = Math::Min(3, playerHp + 1);
+                Log(L"Health Potion restored 1 HP.");
+                break;
+            case 6:
+                if (playerHand->Count > 0) {
+                    int i = rng->Next(playerHand->Count);
+                    CardType oldCard = playerHand[i];
+                    CardType newCard = static_cast<CardType>(rng->Next(3));
+                    playerHand[i] = newCard;
+                    Log(L"Transformer changed " + CardName(oldCard) + L" into " + CardName(newCard) + L".");
+                }
+                break;
+            case 7:
+                if (playerHand->Count > 0 && cpuHand->Count > 0) {
+                    int pi = rng->Next(playerHand->Count);
+                    int ci = rng->Next(cpuHand->Count);
+                    CardType temp = playerHand[pi];
+                    playerHand[pi] = cpuHand[ci];
+                    cpuHand[ci] = temp;
+                    Log(L"Exchanger swapped one random card between the hands.");
+                }
+                break;
+            }
+            statusLabel->Text = L"Item used: " + itemNames[item] + L". Choose a card to play.";
+            UpdateInterface();
+        }
+
+        void PlayRound(int playerIndex)
+        {
+            if (playerHand->Count == 0 || cpuHand->Count == 0) RedealIfNeeded();
+            if (playerHand->Count == 0 || cpuHand->Count == 0) return;
+
+            CardType playerCard = playerHand[playerIndex];
+            int cpuIndex = ChooseCpuCard();
+            CardType cpuCard = cpuHand[cpuIndex];
+
+            // Crystal Ball removes a different, unselected CPU card.
+            if (crystalBallActive && cpuHand->Count > 1) {
+                crystalBallActive = false;
+                List<int>^ candidates = gcnew List<int>();
+                for (int i = 0; i < cpuHand->Count; ++i)
+                    if (i != cpuIndex) candidates->Add(i);
+                int removeIndex = candidates[rng->Next(candidates->Count)];
+                CardType removedCard = cpuHand[removeIndex];
+                cpuHand->RemoveAt(removeIndex);
+                if (removeIndex < cpuIndex) --cpuIndex;
+                discardPile->Add(removedCard);
+                // Keep the selected CPU card intact; removed card is discarded.
+                Log(L"Crystal Ball removed one unselected CPU card.");
+            }
+
+            playerHand->RemoveAt(playerIndex);
+            cpuHand->RemoveAt(cpuIndex);
+            discardPile->Add(playerCard);
+            discardPile->Add(cpuCard);
+
+            playerCardDisplay->Text = CardSymbol(playerCard) + L"\r\n" + CardName(playerCard);
+            cpuCardDisplay->Text = CardSymbol(cpuCard) + L"\r\n" + CardName(cpuCard);
+            playerCardDisplay->BackColor = CardColor(playerCard);
+            cpuCardDisplay->BackColor = CardColor(cpuCard);
+
+            int outcome = CompareCards(playerCard, cpuCard);
+            playerHistory[static_cast<int>(playerCard)]++;
+            cpuHistory[static_cast<int>(cpuCard)]++;
+            hasLastPlayerCard = hasLastCpuCard = true;
+            lastPlayerCard = playerCard;
+            lastCpuCard = cpuCard;
+
+            if (outcome == 0) {
+                resultLabel->Text = L"IT'S A TIE";
+                resultLabel->ForeColor = gold;
+                Log(L"You played " + CardName(playerCard) + L"; CPU played " + CardName(cpuCard) + L". Tie - no damage.");
+                playerBonusDamage = cpuBonusDamage = 0;
+            }
+            else if (outcome > 0) {
+                int damage = 1 + playerBonusDamage;
+                resultLabel->Text = L"YOU WIN  /  -" + damage.ToString() + L" CPU HP";
+                resultLabel->ForeColor = Color::FromArgb(128, 218, 160);
+                ApplyDamage(false, damage);
+                Log(L"You played " + CardName(playerCard) + L"; CPU played " + CardName(cpuCard) + L". You win and deal " + damage.ToString() + L" damage.");
+                playerBonusDamage = 0;
+                cpuBonusDamage = 0;
+            }
+            else {
+                int damage = 1 + cpuBonusDamage;
+                resultLabel->Text = L"CPU WINS  /  -" + damage.ToString() + L" YOUR HP";
+                resultLabel->ForeColor = Color::FromArgb(241, 115, 126);
+                ApplyDamage(true, damage);
+                Log(L"You played " + CardName(playerCard) + L"; CPU played " + CardName(cpuCard) + L". CPU wins and deals " + damage.ToString() + L" damage.");
+                playerBonusDamage = 0;
+                cpuBonusDamage = 0;
+            }
+
+            ++roundNumber;
+            playerUsedItemThisRound = false;
+            cpuUsedItemThisRound = false;
+            crystalBallActive = false;
+
+            if (playerHp <= 0 || cpuHp <= 0) {
+                gameOver = true;
+                resultLabel->Text = cpuHp <= 0 ? L"VICTORY - YOU DEFEATED THE CPU" : L"DEFEAT - THE CPU WINS";
+                resultLabel->ForeColor = gold;
+                statusLabel->Text = L"Match finished. Press PLAY AGAIN to start a new duel.";
+                Log(cpuHp <= 0 ? L"Victory! You won the duel." : L"Defeat. The CPU won the duel.");
+            }
+            else {
+                if (playerHand->Count == 0 || cpuHand->Count == 0)
+                    RedealIfNeeded();
+                statusLabel->Text = L"Round complete. Select an item (optional), then play a card.";
+            }
+            UpdateInterface();
+        }
+
+        void ApplyDamage(bool toPlayer, int damage)
+        {
+            if (toPlayer) {
+                if (playerShield > 0) {
+                    --playerShield;
+                    Log(L"Your Shield blocked the damage.");
+                    return;
+                }
+                playerHp = Math::Max(0, playerHp - damage);
+            }
+            else {
+                if (cpuShield > 0) {
+                    --cpuShield;
+                    Log(L"CPU Shield blocked the damage.");
+                    return;
+                }
+                cpuHp = Math::Max(0, cpuHp - damage);
+            }
+        }
+
+        int ChooseCpuCard()
+        {
+            if (cpuHand->Count == 1) return 0;
+            if (difficulty == 0) return rng->Next(cpuHand->Count);
+
+            // Normal/Hard estimate the player's most frequent previous choice.
+            int predicted = 0;
+            for (int i = 1; i < 3; ++i)
+                if (playerHistory[i] > playerHistory[predicted]) predicted = i;
+            if (difficulty == 1 && rng->Next(100) < 55) return rng->Next(cpuHand->Count);
+
+            CardType counter = predicted == 0 ? CardType::Paper :
+                (predicted == 1 ? CardType::Scissors : CardType::Rock);
+            List<int>^ candidates = gcnew List<int>();
+            for (int i = 0; i < cpuHand->Count; ++i)
+                if (cpuHand[i] == counter) candidates->Add(i);
+            if (candidates->Count > 0) return candidates[rng->Next(candidates->Count)];
+            return rng->Next(cpuHand->Count);
+        }
+
+        void RedealIfNeeded()
+        {
+            if (playerHand->Count != 0 && cpuHand->Count != 0) return;
+            for each (CardType card in playerHand) discardPile->Add(card);
+            for each (CardType card in cpuHand) discardPile->Add(card);
+            playerHand->Clear(); cpuHand->Clear();
+            if (discardPile->Count == 0) return;
+            Shuffle(discardPile);
+            int split = (discardPile->Count + 1) / 2;
+            for (int i = 0; i < discardPile->Count; ++i)
+                (i < split ? playerHand : cpuHand)->Add(discardPile[i]);
+            discardPile->Clear();
+            Log(L"A hand ran out. Remaining cards and the discard pile were shuffled and redealt at random.");
+        }
+
+        void OnDifficultyChanged(Object^ sender, EventArgs^ e)
+        {
+            if (difficultyBox->SelectedIndex >= 0)
+                difficulty = difficultyBox->SelectedIndex;
+            if (statusLabel != nullptr)
+                statusLabel->Text = L"CPU difficulty: " + safe_cast<String^>(difficultyBox->SelectedItem) + L".";
+        }
+
+        void OnNewGame(Object^ sender, EventArgs^ e)
+        {
+            difficulty = difficultyBox == nullptr ? 0 : Math::Max(0, difficultyBox->SelectedIndex);
+            StartNewGame();
+            if (playerCardDisplay != nullptr) {
+                playerCardDisplay->Text = L"?";
+                cpuCardDisplay->Text = L"?";
+                playerCardDisplay->BackColor = panel2;
+                cpuCardDisplay->BackColor = panel2;
+                resultLabel->Text = L"Choose a card from your hand";
+                resultLabel->ForeColor = gold;
+                statusLabel->Text = L"Tip: items are consumable. Used cards return to the discard pile.";
+                UpdateInterface();
+            }
+        }
+    };
 }
