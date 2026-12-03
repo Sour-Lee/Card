@@ -75,8 +75,12 @@ namespace CppCLRWinFormsProject {
         Label^ roundLabel;
         Label^ playerHandCountLabel;
         Label^ cpuHandCountLabel;
-        Label^ playerInitialCompositionLabel;
-        Label^ cpuInitialCompositionLabel;
+        Panel^ initialCompositionPanel;
+        Button^ initialCompositionConfirmButton;
+        array<Label^>^ initialPlayerCardDisplays;
+        array<Label^>^ initialCpuCardDisplays;
+        array<Label^>^ initialPlayerCountLabels;
+        array<Label^>^ initialCpuCountLabels;
         Label^ playerCardDisplay;
         Label^ cpuCardDisplay;
         Label^ resultLabel;
@@ -319,10 +323,8 @@ namespace CppCLRWinFormsProject {
             cpuHpLabel = MakeLabel(L"CPU HP: 3 / 3", 42, 96, 220, 28, 14, Color::FromArgb(241, 115, 126), true);
             roundLabel = MakeLabel(L"ROUND 01", 285, 96, 170, 28, 13, gold, true);
             cpuHandCountLabel = MakeLabel(L"5 cards in hand", 500, 99, 190, 22, 9, muted, false);
-            cpuInitialCompositionLabel = MakeLabel(L"START: --", 500, 120, 190, 16, 7.5f, muted, false);
             roundLabel->TextAlign = ContentAlignment::MiddleCenter;
             cpuHandCountLabel->TextAlign = ContentAlignment::MiddleRight;
-            cpuInitialCompositionLabel->TextAlign = ContentAlignment::MiddleRight;
 
             Label^ cpuTitle = MakeLabel(L"OPPONENT CARD", 250, 132, 240, 20, 9, muted, true);
             cpuTitle->TextAlign = ContentAlignment::MiddleCenter;
@@ -343,9 +345,7 @@ namespace CppCLRWinFormsProject {
 
             playerHpLabel = MakeLabel(L"PLAYER HP: 3 / 3", 42, 444, 230, 26, 14, Color::FromArgb(128, 218, 160), true);
             playerHandCountLabel = MakeLabel(L"5 cards in hand", 500, 446, 190, 22, 9, muted, false);
-            playerInitialCompositionLabel = MakeLabel(L"START: --", 500, 466, 190, 16, 7.5f, muted, false);
             playerHandCountLabel->TextAlign = ContentAlignment::MiddleRight;
-            playerInitialCompositionLabel->TextAlign = ContentAlignment::MiddleRight;
 
             resultLabel = MakeLabel(L"Choose a card from your hand", 160, 487, 420, 26, 12, gold, true);
             resultLabel->TextAlign = ContentAlignment::MiddleCenter;
@@ -353,7 +353,6 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(cpuHpLabel);
             this->Controls->Add(roundLabel);
             this->Controls->Add(cpuHandCountLabel);
-            this->Controls->Add(cpuInitialCompositionLabel);
             this->Controls->Add(cpuTitle);
             this->Controls->Add(cpuCardDisplay);
             this->Controls->Add(versus);
@@ -361,7 +360,6 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(playerCardDisplay);
             this->Controls->Add(playerHpLabel);
             this->Controls->Add(playerHandCountLabel);
-            this->Controls->Add(playerInitialCompositionLabel);
             this->Controls->Add(resultLabel);
 
             Label^ handTitle = MakeLabel(L"YOUR HAND  /  SELECT ONE CARD", 28, 523, 450, 22, 10, muted, true);
@@ -463,6 +461,7 @@ namespace CppCLRWinFormsProject {
             this->KeyDown += gcnew KeyEventHandler(this, &Form1::OnFormKeyDown);
             BuildSettingsScreen();
             BuildResultScreen();
+            BuildInitialCompositionScreen();
 
             // Explicitly place decorative background panels behind all sibling controls.
             // This prevents panels from covering card displays, labels, buttons, and the log.
@@ -473,6 +472,92 @@ namespace CppCLRWinFormsProject {
             resultPanel->Visible = false;
 
             this->ResumeLayout(false);
+        }
+
+        void BuildInitialCompositionScreen()
+        {
+            initialCompositionPanel = gcnew Panel();
+            initialCompositionPanel->Size = Drawing::Size(760, 500);
+            initialCompositionPanel->Location = Point(
+                (this->ClientSize.Width - initialCompositionPanel->Width) / 2,
+                (this->ClientSize.Height - initialCompositionPanel->Height) / 2);
+            initialCompositionPanel->BackColor = Color::FromArgb(30, 32, 42);
+            initialCompositionPanel->BorderStyle = BorderStyle::FixedSingle;
+
+            Label^ title = MakeLabel(L"INITIAL CARD COMPOSITION", 30, 20, 700, 42, 22, gold, true);
+            title->TextAlign = ContentAlignment::MiddleCenter;
+            initialCompositionPanel->Controls->Add(title);
+
+            array<CardType>^ order = gcnew array<CardType>{
+                CardType::Rock, CardType::Paper, CardType::Scissors
+            };
+            array<String^>^ names = gcnew array<String^>{
+                L"ROCK", L"PAPER", L"SCISSORS"
+            };
+
+            initialPlayerCardDisplays = gcnew array<Label^>(3);
+            initialCpuCardDisplays = gcnew array<Label^>(3);
+            initialPlayerCountLabels = gcnew array<Label^>(3);
+            initialCpuCountLabels = gcnew array<Label^>(3);
+
+            Label^ cpuTitle = MakeLabel(L"CPU INITIAL HAND", 45, 78, 670, 24, 11, muted, true);
+            cpuTitle->TextAlign = ContentAlignment::MiddleCenter;
+            initialCompositionPanel->Controls->Add(cpuTitle);
+
+            Label^ playerTitle = MakeLabel(L"YOUR INITIAL HAND", 45, 268, 670, 24, 11, muted, true);
+            playerTitle->TextAlign = ContentAlignment::MiddleCenter;
+            initialCompositionPanel->Controls->Add(playerTitle);
+
+            for (int i = 0; i < 3; ++i) {
+                int x = 115 + i * 190;
+
+                initialCpuCardDisplays[i] = MakeLabel(L"", x, 108, 130, 91, 10, Color::White, true);
+                initialCpuCardDisplays[i]->BorderStyle = BorderStyle::FixedSingle;
+                initialCompositionPanel->Controls->Add(initialCpuCardDisplays[i]);
+
+                initialCpuCountLabels[i] = MakeLabel(L"", x, 202, 130, 24, 11, Color::White, true);
+                initialCpuCountLabels[i]->TextAlign = ContentAlignment::MiddleCenter;
+                initialCompositionPanel->Controls->Add(initialCpuCountLabels[i]);
+
+                initialPlayerCardDisplays[i] = MakeLabel(L"", x, 298, 130, 91, 10, Color::White, true);
+                initialPlayerCardDisplays[i]->BorderStyle = BorderStyle::FixedSingle;
+                initialCompositionPanel->Controls->Add(initialPlayerCardDisplays[i]);
+
+                initialPlayerCountLabels[i] = MakeLabel(L"", x, 392, 130, 24, 11, Color::White, true);
+                initialPlayerCountLabels[i]->TextAlign = ContentAlignment::MiddleCenter;
+                initialCompositionPanel->Controls->Add(initialPlayerCountLabels[i]);
+            }
+
+            initialCompositionConfirmButton = MakeButton(
+                L"CONFIRM", 570, 438, 150, 42, gold, Color::FromArgb(28, 28, 32));
+            initialCompositionConfirmButton->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
+            initialCompositionConfirmButton->Click += gcnew EventHandler(this, &Form1::OnInitialCompositionConfirm);
+            initialCompositionPanel->Controls->Add(initialCompositionConfirmButton);
+
+            this->Controls->Add(initialCompositionPanel);
+            initialCompositionPanel->Visible = false;
+        }
+
+        void ShowInitialCompositionScreen()
+        {
+            array<CardType>^ order = gcnew array<CardType>{
+                CardType::Rock, CardType::Paper, CardType::Scissors
+            };
+            for (int i = 0; i < 3; ++i) {
+                ShowCardImage(initialCpuCardDisplays[i], order[i]);
+                ShowCardImage(initialPlayerCardDisplays[i], order[i]);
+                initialCpuCountLabels[i]->Text = String::Format(L"CPU: {0}",
+                    cpuInitialCounts[static_cast<int>(order[i])]);
+                initialPlayerCountLabels[i]->Text = String::Format(L"YOU: {0}",
+                    playerInitialCounts[static_cast<int>(order[i])]);
+            }
+            initialCompositionPanel->Visible = true;
+            initialCompositionPanel->BringToFront();
+        }
+
+        void OnInitialCompositionConfirm(Object^ sender, EventArgs^ e)
+        {
+            initialCompositionPanel->Visible = false;
         }
 
         void BuildResultScreen()
@@ -608,6 +693,7 @@ namespace CppCLRWinFormsProject {
             statusLabel->Text = L"Tip: items are consumable. Used cards return to the discard pile.";
             UpdateInterface();
             settingsPanel->Visible = false;
+            if (initialCompositionPanel != nullptr) ShowInitialCompositionScreen();
         }
 
         void BuildHomeScreen()
@@ -683,6 +769,7 @@ namespace CppCLRWinFormsProject {
                 UpdateInterface();
             }
             homePanel->Visible = false;
+            ShowInitialCompositionScreen();
         }
 
         void OnExitGame(Object^ sender, EventArgs^ e)
@@ -729,14 +816,6 @@ namespace CppCLRWinFormsProject {
             return b;
         }
 
-        String^ FormatInitialComposition(array<int>^ counts)
-        {
-            return String::Format(L"START: R{0}  P{1}  S{2}",
-                counts[static_cast<int>(CardType::Rock)],
-                counts[static_cast<int>(CardType::Paper)],
-                counts[static_cast<int>(CardType::Scissors)]);
-        }
-
         void UpdateDeckTracker()
         {
             if (battleLog == nullptr) return;
@@ -777,8 +856,6 @@ namespace CppCLRWinFormsProject {
             roundLabel->Text = String::Format(L"ROUND {0:00}", roundNumber);
             playerHandCountLabel->Text = String::Format(L"{0} cards in hand", playerHand->Count);
             cpuHandCountLabel->Text = String::Format(L"{0} cards in hand", cpuHand->Count);
-            playerInitialCompositionLabel->Text = FormatInitialComposition(playerInitialCounts);
-            cpuInitialCompositionLabel->Text = FormatInitialComposition(cpuInitialCounts);
 
             for (int i = 0; i < handButtons->Length; ++i) {
                 if (i < playerHand->Count && !gameOver) {
@@ -1103,6 +1180,7 @@ namespace CppCLRWinFormsProject {
                 resultLabel->ForeColor = gold;
                 statusLabel->Text = L"Tip: items are consumable. Used cards return to the discard pile.";
                 UpdateInterface();
+                if (initialCompositionPanel != nullptr) ShowInitialCompositionScreen();
             }
         }
     };
