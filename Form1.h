@@ -271,104 +271,105 @@ namespace CppCLRWinFormsProject {
             this->SuspendLayout();
             this->Text = L"Rock-Paper-Scissors: Card Duel";
             this->StartPosition = FormStartPosition::CenterScreen;
-            this->ClientSize = Drawing::Size(1120, 790);
-            this->MinimumSize = Drawing::Size(980, 720);
+            this->ClientSize = Drawing::Size(1120, 820);
+            this->MinimumSize = Drawing::Size(1080, 850);
             this->BackColor = bg;
             this->ForeColor = Color::White;
             this->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Regular);
 
-            Label^ title = MakeLabel(L"ROCK - PAPER - SCISSORS", 175, 18, 650, 42, 23, gold, true);
-            Label^ subtitle = MakeLabel(L"C A R D   D U E L     /     A STRATEGIC CARD BATTLE", 178, 58, 700, 24, 9, muted, false);
-            this->Controls->Add(title);
-            this->Controls->Add(subtitle);
-
-            settingsButton = MakeButton(L"SETTINGS", 28, 18, 120, 36, panel2, Color::White);
+            settingsButton = MakeButton(L"SETTINGS", 22, 18, 112, 34, panel2, Color::White);
             settingsButton->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
             this->Controls->Add(settingsButton);
 
-            Panel^ scorePanel = MakePanel(25, 92, 1070, 82);
-            this->Controls->Add(scorePanel);
-            playerHpLabel = MakeLabel(L"PLAYER HP: 3 / 3", 48, 111, 300, 35, 18, Color::FromArgb(128, 218, 160), true);
-            cpuHpLabel = MakeLabel(L"CPU HP: 3 / 3", 790, 111, 280, 35, 18, Color::FromArgb(241, 115, 126), true);
-            roundLabel = MakeLabel(L"ROUND 01", 470, 110, 180, 30, 15, gold, true);
-            playerHandCountLabel = MakeLabel(L"5 cards in hand", 50, 145, 250, 18, 9, muted, false);
-            cpuHandCountLabel = MakeLabel(L"5 cards in hand", 820, 145, 250, 18, 9, muted, false);
+            Label^ title = MakeLabel(L"ROCK - PAPER - SCISSORS", 155, 12, 560, 38, 21, gold, true);
+            Label^ subtitle = MakeLabel(L"C A R D   D U E L   /   A STRATEGIC CARD BATTLE", 158, 49, 560, 20, 8.5f, muted, false);
+            this->Controls->Add(title);
+            this->Controls->Add(subtitle);
+
+            // LEFT: duel arena. CPU card is above the player card.
+            Panel^ arena = MakePanel(22, 82, 700, 400);
+            this->Controls->Add(arena);
+
+            cpuHpLabel = MakeLabel(L"CPU HP: 3 / 3", 42, 96, 220, 28, 14, Color::FromArgb(241, 115, 126), true);
+            roundLabel = MakeLabel(L"ROUND 01", 285, 96, 170, 28, 13, gold, true);
+            cpuHandCountLabel = MakeLabel(L"5 cards in hand", 500, 99, 190, 22, 9, muted, false);
             roundLabel->TextAlign = ContentAlignment::MiddleCenter;
-            this->Controls->Add(playerHpLabel);
+            cpuHandCountLabel->TextAlign = ContentAlignment::MiddleRight;
+
+            Label^ cpuTitle = MakeLabel(L"OPPONENT CARD", 250, 132, 240, 20, 9, muted, true);
+            cpuTitle->TextAlign = ContentAlignment::MiddleCenter;
+            cpuCardDisplay = MakeLabel(L"?", 295, 155, 150, 105, 38, Color::White, true);
+            cpuCardDisplay->BackColor = panel2;
+            cpuCardDisplay->BorderStyle = BorderStyle::FixedSingle;
+            cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
+
+            Label^ versus = MakeLabel(L"VS", 300, 267, 140, 42, 25, gold, true);
+            versus->TextAlign = ContentAlignment::MiddleCenter;
+
+            Label^ playerTitle = MakeLabel(L"YOUR CARD", 250, 310, 240, 20, 9, muted, true);
+            playerTitle->TextAlign = ContentAlignment::MiddleCenter;
+            playerCardDisplay = MakeLabel(L"?", 295, 333, 150, 105, 38, Color::White, true);
+            playerCardDisplay->BackColor = panel2;
+            playerCardDisplay->BorderStyle = BorderStyle::FixedSingle;
+            playerCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
+
+            playerHpLabel = MakeLabel(L"PLAYER HP: 3 / 3", 42, 444, 230, 26, 14, Color::FromArgb(128, 218, 160), true);
+            playerHandCountLabel = MakeLabel(L"5 cards in hand", 500, 446, 190, 22, 9, muted, false);
+            playerHandCountLabel->TextAlign = ContentAlignment::MiddleRight;
+
+            resultLabel = MakeLabel(L"Choose a card from your hand", 160, 487, 420, 26, 12, gold, true);
+            resultLabel->TextAlign = ContentAlignment::MiddleCenter;
+
             this->Controls->Add(cpuHpLabel);
             this->Controls->Add(roundLabel);
-            this->Controls->Add(playerHandCountLabel);
             this->Controls->Add(cpuHandCountLabel);
-
-            Panel^ arena = MakePanel(25, 190, 1070, 220);
-            this->Controls->Add(arena);
-            Label^ you = MakeLabel(L"YOUR CARD", 95, 207, 220, 20, 9, muted, true);
-            Label^ versus = MakeLabel(L"VS", 510, 285, 100, 50, 28, gold, true);
-            Label^ cpu = MakeLabel(L"CPU CARD", 800, 207, 220, 20, 9, muted, true);
-            you->TextAlign = ContentAlignment::MiddleCenter;
-            cpu->TextAlign = ContentAlignment::MiddleCenter;
-            versus->TextAlign = ContentAlignment::MiddleCenter;
-            playerCardDisplay = MakeLabel(L"?", 170, 238, 200, 135, 48, Color::White, true);
-            cpuCardDisplay = MakeLabel(L"?", 765, 238, 200, 135, 48, Color::White, true);
-            playerCardDisplay->BackColor = panel2;
-            cpuCardDisplay->BackColor = panel2;
-            playerCardDisplay->BorderStyle = BorderStyle::FixedSingle;
-            cpuCardDisplay->BorderStyle = BorderStyle::FixedSingle;
-            playerCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
-            cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
-            this->Controls->Add(you);
-            this->Controls->Add(versus);
-            this->Controls->Add(cpu);
-            this->Controls->Add(playerCardDisplay);
+            this->Controls->Add(cpuTitle);
             this->Controls->Add(cpuCardDisplay);
+            this->Controls->Add(versus);
+            this->Controls->Add(playerTitle);
+            this->Controls->Add(playerCardDisplay);
+            this->Controls->Add(playerHpLabel);
+            this->Controls->Add(playerHandCountLabel);
+            this->Controls->Add(resultLabel);
 
-            // Keep arena background behind all table labels and card artwork.
-            you->BringToFront();
-            versus->BringToFront();
-            cpu->BringToFront();
-            playerCardDisplay->BringToFront();
-            cpuCardDisplay->BringToFront();
-
-            resultLabel = MakeLabel(L"Choose a card from your hand", 330, 350, 460, 32, 13, gold, true);
-            resultLabel->TextAlign = ContentAlignment::MiddleCenter;
-            arena->Controls->Add(resultLabel);
-            // Move result label into arena's coordinate system.
-            resultLabel->Location = Point(305, 175);
-
-            Label^ handTitle = MakeLabel(L"YOUR HAND  /  SELECT ONE CARD", 30, 425, 500, 24, 10, muted, true);
+            Label^ handTitle = MakeLabel(L"YOUR HAND  /  SELECT ONE CARD", 28, 523, 450, 22, 10, muted, true);
             this->Controls->Add(handTitle);
-            playCardButton = MakeButton(L"PLAY CARD", 690, 420, 160, 30, gold, Color::FromArgb(28, 28, 32));
-            playCardButton->Font = gcnew Drawing::Font(L"Segoe UI", 9, FontStyle::Bold);
-            playCardButton->Enabled = false;
-            playCardButton->Click += gcnew EventHandler(this, &Form1::OnPlayCardClick);
-            this->Controls->Add(playCardButton);
             handButtons = gcnew array<Button^>(5);
             for (int i = 0; i < 5; ++i) {
-                handButtons[i] = MakeButton(L"", 30 + i * 142, 454, 128, 112, panel2, Color::White);
-                handButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI Symbol", 15, FontStyle::Bold);
+                handButtons[i] = MakeButton(L"", 28 + i * 135, 551, 122, 112, panel2, Color::White);
+                handButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI Symbol", 14, FontStyle::Bold);
                 handButtons[i]->TextAlign = ContentAlignment::MiddleCenter;
                 handButtons[i]->Tag = i;
                 handButtons[i]->Click += gcnew EventHandler(this, &Form1::OnHandCardClick);
                 this->Controls->Add(handButtons[i]);
             }
 
-            Label^ itemTitle = MakeLabel(L"ITEMS  /  ONE CONSUMABLE PER ROUND", 30, 584, 600, 22, 10, muted, true);
-            this->Controls->Add(itemTitle);
-            itemButtons = gcnew array<Button^>(8);
-            for (int i = 0; i < 8; ++i) {
-                int col = i % 4;
-                int row = i / 4;
-                itemButtons[i] = MakeButton(itemNames[i], 30 + col * 270, 612 + row * 42, 254, 34, panel2, Color::White);
-                itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 8.5f, FontStyle::Bold);
-                itemButtons[i]->Tag = i;
-                itemButtons[i]->Click += gcnew EventHandler(this, &Form1::OnItemClick);
-                itemButtons[i]->FlatAppearance->BorderColor = Color::FromArgb(83, 86, 101);
-                this->Controls->Add(itemButtons[i]);
-            }
+            playCardButton = MakeButton(L"PLAY CARD", 205, 681, 330, 54, gold, Color::FromArgb(28, 28, 32));
+            playCardButton->Font = gcnew Drawing::Font(L"Segoe UI", 13, FontStyle::Bold);
+            playCardButton->Enabled = false;
+            playCardButton->Click += gcnew EventHandler(this, &Form1::OnPlayCardClick);
+            this->Controls->Add(playCardButton);
 
-            Panel^ logPanel = MakePanel(850, 425, 245, 160);
+            statusLabel = MakeLabel(L"Tip: use one item each round. Hover over an item to read its effect.", 28, 755, 680, 24, 8.5f, muted, false);
+            this->Controls->Add(statusLabel);
+
+            // RIGHT: reserved opponent portrait, battle log, and item cards.
+            Panel^ portraitPanel = MakePanel(744, 18, 354, 164);
+            portraitPanel->BackColor = Color::FromArgb(44, 31, 37);
+            this->Controls->Add(portraitPanel);
+            Label^ portraitCaption = MakeLabel(L"OPPONENT PORTRAIT", 758, 28, 326, 18, 9, gold, true);
+            portraitCaption->TextAlign = ContentAlignment::MiddleCenter;
+            Label^ portraitPlaceholder = MakeLabel(L"CPU", 824, 57, 194, 88, 32, Color::FromArgb(205, 180, 160), true);
+            portraitPlaceholder->TextAlign = ContentAlignment::MiddleCenter;
+            portraitPlaceholder->BackColor = Color::FromArgb(57, 39, 45);
+            portraitPlaceholder->BorderStyle = BorderStyle::FixedSingle;
+            this->Controls->Add(portraitCaption);
+            this->Controls->Add(portraitPlaceholder);
+
+            Panel^ logPanel = MakePanel(744, 194, 354, 205);
             this->Controls->Add(logPanel);
-            Label^ logTitle = MakeLabel(L"BATTLE LOG", 865, 436, 210, 20, 9, gold, true);
+            Label^ logTitle = MakeLabel(L"BATTLE LOG", 760, 203, 320, 22, 11, gold, true);
+            logTitle->TextAlign = ContentAlignment::MiddleCenter;
             this->Controls->Add(logTitle);
             battleLog = gcnew TextBox();
             battleLog->Multiline = true;
@@ -378,13 +379,36 @@ namespace CppCLRWinFormsProject {
             battleLog->BackColor = panel;
             battleLog->ForeColor = Color::FromArgb(220, 222, 230);
             battleLog->Font = gcnew Drawing::Font(L"Consolas", 8.5f);
-            battleLog->Location = Point(862, 461);
-            battleLog->Size = Drawing::Size(220, 110);
+            battleLog->Location = Point(758, 231);
+            battleLog->Size = Drawing::Size(326, 155);
             this->Controls->Add(battleLog);
 
-            statusLabel = MakeLabel(L"Tip: items are consumable. Used cards return to the discard pile.", 30, 716, 800, 24, 9, muted, false);
-            this->Controls->Add(statusLabel);
-            playAgainButton = MakeButton(L"PLAY AGAIN", 930, 710, 165, 42, gold, Color::FromArgb(28, 28, 32));
+            Label^ itemTitle = MakeLabel(L"ITEM CARDS", 750, 413, 340, 24, 12, gold, true);
+            itemTitle->TextAlign = ContentAlignment::MiddleCenter;
+            this->Controls->Add(itemTitle);
+            itemButtons = gcnew array<Button^>(8);
+            ToolTip^ itemToolTip = gcnew ToolTip();
+            itemToolTip->InitialDelay = 350;
+            itemToolTip->ReshowDelay = 100;
+            itemToolTip->AutoPopDelay = 12000;
+            array<String^>^ itemIcons = gcnew array<String^>{
+                L"◎", L"◇", L"✂", L"†", L"▣", L"+", L"↻", L"⇄"
+            };
+            for (int i = 0; i < 8; ++i) {
+                int col = i % 2;
+                int row = i / 2;
+                itemButtons[i] = MakeButton(itemIcons[i] + L"\r\n" + itemNames[i],
+                    752 + col * 174, 445 + row * 78, 164, 68, panel2, Color::White);
+                itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 9, FontStyle::Bold);
+                itemButtons[i]->TextAlign = ContentAlignment::MiddleCenter;
+                itemButtons[i]->Tag = i;
+                itemButtons[i]->Click += gcnew EventHandler(this, &Form1::OnItemClick);
+                itemButtons[i]->FlatAppearance->BorderColor = Color::FromArgb(116, 91, 65);
+                itemToolTip->SetToolTip(itemButtons[i], itemNames[i] + L"\r\n" + itemDescriptions[i]);
+                this->Controls->Add(itemButtons[i]);
+            }
+
+            playAgainButton = MakeButton(L"PLAY AGAIN", 28, 681, 165, 54, gold, Color::FromArgb(28, 28, 32));
             playAgainButton->Visible = false;
             playAgainButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
             this->Controls->Add(playAgainButton);
@@ -647,7 +671,8 @@ namespace CppCLRWinFormsProject {
                 itemButtons[i]->Enabled = !gameOver && !used && !playerUsedItemThisRound;
                 itemButtons[i]->BackColor = used ? Color::FromArgb(55, 56, 62) : panel2;
                 itemButtons[i]->ForeColor = used ? Color::FromArgb(115, 117, 126) : Color::White;
-                itemButtons[i]->Text = (used ? L"[X]  " : L"") + itemNames[i];
+                String^ icon = gcnew array<String^>{ L"◎", L"◇", L"✂", L"†", L"▣", L"+", L"↻", L"⇄" }[i];
+                itemButtons[i]->Text = (used ? L"[X]  " : L"") + icon + L"\r\n" + itemNames[i];
             }
             playAgainButton->Visible = gameOver;
         }
