@@ -322,6 +322,13 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(playerCardDisplay);
             this->Controls->Add(cpuCardDisplay);
 
+            // Keep arena background behind all table labels and card artwork.
+            you->BringToFront();
+            versus->BringToFront();
+            cpu->BringToFront();
+            playerCardDisplay->BringToFront();
+            cpuCardDisplay->BringToFront();
+
             resultLabel = MakeLabel(L"Choose a card from your hand", 330, 350, 460, 32, 13, gold, true);
             resultLabel->TextAlign = ContentAlignment::MiddleCenter;
             arena->Controls->Add(resultLabel);
