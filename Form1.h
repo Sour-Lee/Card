@@ -22,6 +22,7 @@ namespace CppCLRWinFormsProject {
             muted = Color::FromArgb(174, 178, 192);
             InitializeGame();
             BuildInterface();
+            BuildHomeScreen();
             UpdateInterface();
         }
 
@@ -80,6 +81,8 @@ namespace CppCLRWinFormsProject {
         Button^ newGameButton;
 
         Color bg; Color panel; Color panel2; Color gold; Color muted;
+        Panel^ homePanel;
+        ComboBox^ homeDifficultyBox;
 
         void InitializeGame()
         {
@@ -308,6 +311,83 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(playAgainButton);
 
             this->ResumeLayout(false);
+        }
+
+        void BuildHomeScreen()
+        {
+            homePanel = gcnew Panel();
+            homePanel->Dock = DockStyle::Fill;
+            homePanel->BackColor = bg;
+
+            Label^ title = MakeLabel(L"ROCK - PAPER - SCISSORS", 170, 150, 780, 62, 31, gold, true);
+            title->TextAlign = ContentAlignment::MiddleCenter;
+            Label^ subtitle = MakeLabel(L"C A R D   D U E L", 170, 215, 780, 34, 15, muted, true);
+            subtitle->TextAlign = ContentAlignment::MiddleCenter;
+            Label^ description = MakeLabel(
+                L"A strategic card battle based on the classic game.",
+                170, 270, 780, 30, 11, Color::FromArgb(205, 207, 216), false);
+            description->TextAlign = ContentAlignment::MiddleCenter;
+
+            Label^ difficultyTitle = MakeLabel(L"CPU DIFFICULTY", 405, 365, 310, 26, 11, gold, true);
+            difficultyTitle->TextAlign = ContentAlignment::MiddleCenter;
+
+            homeDifficultyBox = gcnew ComboBox();
+            homeDifficultyBox->DropDownStyle = ComboBoxStyle::DropDownList;
+            homeDifficultyBox->Items->AddRange(gcnew array<Object^>{ L"Easy", L"Normal", L"Hard" });
+            homeDifficultyBox->SelectedIndex = difficulty;
+            homeDifficultyBox->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Regular);
+            homeDifficultyBox->Location = Point(440, 398);
+            homeDifficultyBox->Size = Drawing::Size(240, 38);
+            homeDifficultyBox->BackColor = panel2;
+            homeDifficultyBox->ForeColor = Color::White;
+            homeDifficultyBox->FlatStyle = FlatStyle::Flat;
+            homeDifficultyBox->SelectedIndexChanged += gcnew EventHandler(this, &Form1::OnHomeDifficultyChanged);
+
+            Button^ startButton = MakeButton(L"START GAME", 390, 475, 340, 58, gold, Color::FromArgb(28, 28, 32));
+            startButton->Font = gcnew Drawing::Font(L"Segoe UI", 14, FontStyle::Bold);
+            startButton->Click += gcnew EventHandler(this, &Form1::OnStartGame);
+
+            Button^ exitButton = MakeButton(L"EXIT GAME", 430, 550, 260, 44, panel2, Color::White);
+            exitButton->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
+            exitButton->Click += gcnew EventHandler(this, &Form1::OnExitGame);
+
+            Label^ footer = MakeLabel(L"Choose a difficulty, then begin your duel.", 170, 650, 780, 24, 9, muted, false);
+            footer->TextAlign = ContentAlignment::MiddleCenter;
+
+            homePanel->Controls->Add(title);
+            homePanel->Controls->Add(subtitle);
+            homePanel->Controls->Add(description);
+            homePanel->Controls->Add(difficultyTitle);
+            homePanel->Controls->Add(homeDifficultyBox);
+            homePanel->Controls->Add(startButton);
+            homePanel->Controls->Add(exitButton);
+            homePanel->Controls->Add(footer);
+            this->Controls->Add(homePanel);
+            homePanel->BringToFront();
+        }
+
+        void OnHomeDifficultyChanged(Object^ sender, EventArgs^ e)
+        {
+            if (homeDifficultyBox->SelectedIndex < 0) return;
+            difficulty = homeDifficultyBox->SelectedIndex;
+            if (difficultyBox != nullptr)
+                difficultyBox->SelectedIndex = difficulty;
+        }
+
+        void OnStartGame(Object^ sender, EventArgs^ e)
+        {
+            if (homeDifficultyBox->SelectedIndex >= 0)
+                difficulty = homeDifficultyBox->SelectedIndex;
+            if (difficultyBox != nullptr)
+                difficultyBox->SelectedIndex = difficulty;
+
+            OnNewGame(nullptr, EventArgs::Empty);
+            homePanel->Visible = false;
+        }
+
+        void OnExitGame(Object^ sender, EventArgs^ e)
+        {
+            Application::Exit();
         }
 
         Panel^ MakePanel(int x, int y, int w, int h)
