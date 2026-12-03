@@ -76,6 +76,7 @@ namespace CppCLRWinFormsProject {
         Label^ statusLabel;
         TextBox^ battleLog;
         Button^ playAgainButton;
+        Button^ playCardButton;
         Button^ settingsButton;
 
         Color bg; Color panel; Color panel2; Color gold; Color muted;
@@ -207,8 +208,8 @@ namespace CppCLRWinFormsProject {
 
             Panel^ scorePanel = MakePanel(25, 92, 1070, 82);
             this->Controls->Add(scorePanel);
-            playerHpLabel = MakeLabel(L"YOU     HP 3 / 3", 48, 111, 300, 35, 18, Color::FromArgb(241, 115, 126), true);
-            cpuHpLabel = MakeLabel(L"CPU     HP 3 / 3", 790, 111, 280, 35, 18, Color::FromArgb(241, 115, 126), true);
+            playerHpLabel = MakeLabel(L"PLAYER HP: 3 / 3", 48, 111, 300, 35, 18, Color::FromArgb(128, 218, 160), true);
+            cpuHpLabel = MakeLabel(L"CPU HP: 3 / 3", 790, 111, 280, 35, 18, Color::FromArgb(241, 115, 126), true);
             roundLabel = MakeLabel(L"ROUND 01", 470, 110, 180, 30, 15, gold, true);
             playerHandCountLabel = MakeLabel(L"5 cards in hand", 50, 145, 250, 18, 9, muted, false);
             cpuHandCountLabel = MakeLabel(L"5 cards in hand", 820, 145, 250, 18, 9, muted, false);
@@ -249,6 +250,11 @@ namespace CppCLRWinFormsProject {
 
             Label^ handTitle = MakeLabel(L"YOUR HAND  /  SELECT ONE CARD", 30, 425, 500, 24, 10, muted, true);
             this->Controls->Add(handTitle);
+            playCardButton = MakeButton(L"PLAY CARD", 690, 420, 160, 30, gold, Color::FromArgb(28, 28, 32));
+            playCardButton->Font = gcnew Drawing::Font(L"Segoe UI", 9, FontStyle::Bold);
+            playCardButton->Enabled = false;
+            playCardButton->Click += gcnew EventHandler(this, &Form1::OnPlayCardClick);
+            this->Controls->Add(playCardButton);
             handButtons = gcnew array<Button^>(5);
             for (int i = 0; i < 5; ++i) {
                 handButtons[i] = MakeButton(L"", 30 + i * 142, 454, 128, 112, panel2, Color::White);
@@ -526,8 +532,8 @@ namespace CppCLRWinFormsProject {
         void UpdateInterface()
         {
             if (playerHpLabel == nullptr) return;
-            playerHpLabel->Text = String::Format(L"YOU     HP {0} / 3", playerHp);
-            cpuHpLabel->Text = String::Format(L"CPU     HP {0} / 3", cpuHp);
+            playerHpLabel->Text = String::Format(L"PLAYER HP: {0} / 3", playerHp);
+            cpuHpLabel->Text = String::Format(L"CPU HP: {0} / 3", cpuHp);
             roundLabel->Text = String::Format(L"ROUND {0:00}", roundNumber);
             playerHandCountLabel->Text = String::Format(L"{0} cards in hand", playerHand->Count);
             cpuHandCountLabel->Text = String::Format(L"{0} cards in hand", cpuHand->Count);
@@ -549,6 +555,9 @@ namespace CppCLRWinFormsProject {
                 }
             }
 
+            if (playCardButton != nullptr)
+                playCardButton->Enabled = !gameOver && selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count;
+
             for (int i = 0; i < itemButtons->Length; ++i) {
                 bool used = playerItems[i];
                 itemButtons[i]->Enabled = !gameOver && !used && !playerUsedItemThisRound;
@@ -565,7 +574,20 @@ namespace CppCLRWinFormsProject {
             Button^ button = safe_cast<Button^>(sender);
             int index = safe_cast<int>(button->Tag);
             if (index < 0 || index >= playerHand->Count) return;
-            PlayRound(index);
+            selectedCardIndex = index;
+            CardType selected = playerHand[index];
+            playerCardDisplay->Text = CardSymbol(selected) + L"\r\n" + CardName(selected);
+            playerCardDisplay->BackColor = CardColor(selected);
+            resultLabel->Text = L"Selected " + CardName(selected) + L". Press PLAY CARD to confirm.";
+            resultLabel->ForeColor = gold;
+            statusLabel->Text = L"Card selected. You can choose another card or press PLAY CARD.";
+            UpdateInterface();
+        }
+
+        void OnPlayCardClick(Object^ sender, EventArgs^ e)
+        {
+            if (gameOver || selectedCardIndex < 0 || selectedCardIndex >= playerHand->Count) return;
+            PlayRound(selectedCardIndex);
         }
 
         void OnItemClick(Object^ sender, EventArgs^ e)
@@ -664,6 +686,7 @@ namespace CppCLRWinFormsProject {
             }
 
             playerHand->RemoveAt(playerIndex);
+            selectedCardIndex = -1;
             cpuHand->RemoveAt(cpuIndex);
             discardPile->Add(playerCard);
             discardPile->Add(cpuCard);
