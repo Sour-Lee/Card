@@ -78,6 +78,7 @@ namespace CppCLRWinFormsProject {
         Button^ playAgainButton;
         Button^ playCardButton;
         Button^ settingsButton;
+        ToolTip^ itemToolTip;
 
         Color bg; Color panel; Color panel2; Color gold; Color muted;
         Panel^ homePanel;
@@ -180,8 +181,9 @@ namespace CppCLRWinFormsProject {
 
         Bitmap^ CreateCardImage(CardType card)
         {
-            Bitmap^ image = gcnew Bitmap(200, 135);
+            Bitmap^ image = gcnew Bitmap(150, 105);
             Graphics^ g = Graphics::FromImage(image);
+            g->ScaleTransform(0.75f, 0.7777778f);
             g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
             g->Clear(CardColor(card));
 
@@ -387,7 +389,7 @@ namespace CppCLRWinFormsProject {
             itemTitle->TextAlign = ContentAlignment::MiddleCenter;
             this->Controls->Add(itemTitle);
             itemButtons = gcnew array<Button^>(8);
-            ToolTip^ itemToolTip = gcnew ToolTip();
+            itemToolTip = gcnew ToolTip();
             itemToolTip->InitialDelay = 350;
             itemToolTip->ReshowDelay = 100;
             itemToolTip->AutoPopDelay = 12000;
