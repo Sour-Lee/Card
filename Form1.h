@@ -177,6 +177,86 @@ namespace CppCLRWinFormsProject {
             return Color::FromArgb(164, 111, 123);
         }
 
+
+        Bitmap^ CreateCardImage(CardType card)
+        {
+            Bitmap^ image = gcnew Bitmap(200, 135);
+            Graphics^ g = Graphics::FromImage(image);
+            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+            g->Clear(CardColor(card));
+
+            Pen^ darkPen = gcnew Pen(Color::FromArgb(35, 37, 44), 5.0f);
+            SolidBrush^ darkBrush = gcnew SolidBrush(Color::FromArgb(35, 37, 44));
+            SolidBrush^ lightBrush = gcnew SolidBrush(Color::FromArgb(245, 240, 226));
+
+            if (card == CardType::Rock) {
+                array<Point>^ rock = gcnew array<Point>{
+                    Point(61, 73), Point(72, 43), Point(103, 29),
+                    Point(133, 48), Point(145, 80), Point(122, 99),
+                    Point(79, 96)
+                };
+                g->FillPolygon(darkBrush, rock);
+                g->DrawPolygon(gcnew Pen(Color::FromArgb(225, 225, 220), 3.0f), rock);
+                g->DrawLine(gcnew Pen(Color::FromArgb(135, 145, 157), 3.0f), 85, 58, 111, 44);
+                g->DrawLine(gcnew Pen(Color::FromArgb(135, 145, 157), 3.0f), 111, 44, 130, 63);
+            }
+            else if (card == CardType::Paper) {
+                array<Point>^ sheet = gcnew array<Point>{
+                    Point(73, 25), Point(119, 25), Point(139, 45),
+                    Point(139, 105), Point(73, 105)
+                };
+                g->FillPolygon(lightBrush, sheet);
+                g->DrawPolygon(darkPen, sheet);
+                g->DrawLine(darkPen, 119, 25, 119, 45);
+                g->DrawLine(darkPen, 119, 45, 139, 45);
+                for (int y = 57; y <= 87; y += 15)
+                    g->DrawLine(gcnew Pen(Color::FromArgb(150, 150, 145), 2.0f), 86, y, 124, y);
+            }
+            else {
+                g->DrawLine(darkPen, 84, 43, 128, 91);
+                g->DrawLine(darkPen, 128, 43, 84, 91);
+                g->DrawEllipse(darkPen, 62, 27, 35, 35);
+                g->DrawEllipse(darkPen, 62, 73, 35, 35);
+                g->FillEllipse(lightBrush, 72, 37, 15, 15);
+                g->FillEllipse(lightBrush, 72, 83, 15, 15);
+            }
+
+            Drawing::Font^ captionFont = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
+            String^ caption = CardName(card);
+            SizeF captionSize = g->MeasureString(caption, captionFont);
+            g->DrawString(caption, captionFont, darkBrush,
+                (200.0f - captionSize.Width) / 2.0f, 108.0f);
+
+            delete captionFont;
+            delete darkPen;
+            delete darkBrush;
+            delete lightBrush;
+            delete g;
+            return image;
+        }
+
+        void ShowCardImage(Label^ display, CardType card)
+        {
+            if (display->Image != nullptr) {
+                delete display->Image;
+                display->Image = nullptr;
+            }
+            display->Text = L"";
+            display->Image = CreateCardImage(card);
+            display->ImageAlign = ContentAlignment::MiddleCenter;
+            display->BackColor = CardColor(card);
+        }
+
+        void ClearCardImage(Label^ display)
+        {
+            if (display->Image != nullptr) {
+                delete display->Image;
+                display->Image = nullptr;
+            }
+            display->Text = L"?";
+            display->BackColor = panel2;
+        }
+
         int CompareCards(CardType a, CardType b)
         {
             if (a == b) return 0;
@@ -386,10 +466,8 @@ namespace CppCLRWinFormsProject {
             if (homeDifficultyBox != nullptr)
                 homeDifficultyBox->SelectedIndex = difficulty;
             StartNewGame();
-            playerCardDisplay->Text = L"?";
-            cpuCardDisplay->Text = L"?";
-            playerCardDisplay->BackColor = panel2;
-            cpuCardDisplay->BackColor = panel2;
+            ClearCardImage(playerCardDisplay);
+            ClearCardImage(cpuCardDisplay);
             resultLabel->Text = L"Choose a card from your hand";
             resultLabel->ForeColor = gold;
             statusLabel->Text = L"Tip: items are consumable. Used cards return to the discard pile.";
@@ -467,10 +545,8 @@ namespace CppCLRWinFormsProject {
 
             StartNewGame();
             if (playerCardDisplay != nullptr) {
-                playerCardDisplay->Text = L"?";
-                cpuCardDisplay->Text = L"?";
-                playerCardDisplay->BackColor = panel2;
-                cpuCardDisplay->BackColor = panel2;
+                ClearCardImage(playerCardDisplay);
+                ClearCardImage(cpuCardDisplay);
                 resultLabel->Text = L"Choose a card from your hand";
                 resultLabel->ForeColor = gold;
                 statusLabel->Text = L"Tip: items are consumable. Used cards return to the discard pile.";
@@ -577,8 +653,7 @@ namespace CppCLRWinFormsProject {
             if (index < 0 || index >= playerHand->Count) return;
             selectedCardIndex = index;
             CardType selected = playerHand[index];
-            playerCardDisplay->Text = CardSymbol(selected) + L"\r\n" + CardName(selected);
-            playerCardDisplay->BackColor = CardColor(selected);
+            ShowCardImage(playerCardDisplay, selected);
             resultLabel->Text = L"Selected " + CardName(selected) + L". Press PLAY CARD to confirm.";
             resultLabel->ForeColor = gold;
             statusLabel->Text = L"Card selected. You can choose another card or press PLAY CARD.";
@@ -606,8 +681,7 @@ namespace CppCLRWinFormsProject {
 
             // Item effects can change the hand, so require a fresh card selection afterward.
             selectedCardIndex = -1;
-            playerCardDisplay->Text = L"?";
-            playerCardDisplay->BackColor = panel2;
+            ClearCardImage(playerCardDisplay);
             playerItems[item] = true;
             playerUsedItemThisRound = true;
             switch (item) {
@@ -696,10 +770,8 @@ namespace CppCLRWinFormsProject {
             discardPile->Add(playerCard);
             discardPile->Add(cpuCard);
 
-            playerCardDisplay->Text = CardSymbol(playerCard) + L"\r\n" + CardName(playerCard);
-            cpuCardDisplay->Text = CardSymbol(cpuCard) + L"\r\n" + CardName(cpuCard);
-            playerCardDisplay->BackColor = CardColor(playerCard);
-            cpuCardDisplay->BackColor = CardColor(cpuCard);
+            ShowCardImage(playerCardDisplay, playerCard);
+            ShowCardImage(cpuCardDisplay, cpuCard);
 
             int outcome = CompareCards(playerCard, cpuCard);
             playerHistory[static_cast<int>(playerCard)]++;
