@@ -85,6 +85,9 @@ namespace CppCLRWinFormsProject {
         Color bg; Color panel; Color panel2; Color gold; Color muted;
         Panel^ homePanel;
         Panel^ settingsPanel;
+        Panel^ resultPanel;
+        Label^ resultTitleLabel;
+        Label^ resultDetailLabel;
         ComboBox^ homeDifficultyBox;
         ComboBox^ settingsDifficultyBox;
 
@@ -124,6 +127,7 @@ namespace CppCLRWinFormsProject {
             playerShield = cpuShield = 0;
             playerBonusDamage = cpuBonusDamage = 0;
             gameOver = false;
+            if (resultPanel != nullptr) resultPanel->Visible = false;
             roundAwaitingContinue = false;
             playerUsedItemThisRound = cpuUsedItemThisRound = false;
             crystalBallActive = false;
@@ -289,9 +293,7 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(settingsButton);
 
             Label^ title = MakeLabel(L"ROCK - PAPER - SCISSORS", 155, 12, 560, 38, 21, gold, true);
-            Label^ subtitle = MakeLabel(L"C A R D   D U E L   /   A STRATEGIC CARD BATTLE", 158, 49, 560, 20, 8.5f, muted, false);
             this->Controls->Add(title);
-            this->Controls->Add(subtitle);
 
             // LEFT: duel arena. CPU card is above the player card.
             Panel^ arena = MakePanel(22, 82, 700, 400);
@@ -424,6 +426,7 @@ namespace CppCLRWinFormsProject {
             this->KeyPreview = true;
             this->KeyDown += gcnew KeyEventHandler(this, &Form1::OnFormKeyDown);
             BuildSettingsScreen();
+            BuildResultScreen();
 
             // Explicitly place decorative background panels behind all sibling controls.
             // This prevents panels from covering card displays, labels, buttons, and the log.
@@ -431,8 +434,64 @@ namespace CppCLRWinFormsProject {
             portraitPanel->SendToBack();
             logPanel->SendToBack();
             settingsPanel->BringToFront();
+            resultPanel->Visible = false;
 
             this->ResumeLayout(false);
+        }
+
+        void BuildResultScreen()
+        {
+            resultPanel = gcnew Panel();
+            resultPanel->Size = Drawing::Size(560, 360);
+            resultPanel->Location = Point(
+                (this->ClientSize.Width - resultPanel->Width) / 2,
+                (this->ClientSize.Height - resultPanel->Height) / 2);
+            resultPanel->BackColor = Color::FromArgb(30, 32, 42);
+            resultPanel->BorderStyle = BorderStyle::FixedSingle;
+
+            resultTitleLabel = MakeLabel(L"VICTORY", 35, 42, 490, 70, 32, Color::FromArgb(128, 218, 160), true);
+            resultTitleLabel->TextAlign = ContentAlignment::MiddleCenter;
+            resultDetailLabel = MakeLabel(L"You defeated the opponent.", 45, 125, 470, 52, 13, Color::White, false);
+            resultDetailLabel->TextAlign = ContentAlignment::MiddleCenter;
+
+            Button^ againButton = MakeButton(L"PLAY AGAIN", 70, 235, 190, 52, gold, Color::FromArgb(28, 28, 32));
+            againButton->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
+            againButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
+
+            Button^ homeButton = MakeButton(L"RETURN TO HOME", 300, 235, 190, 52, panel2, Color::White);
+            homeButton->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
+            homeButton->Click += gcnew EventHandler(this, &Form1::OnReturnHome);
+
+            resultPanel->Controls->Add(resultTitleLabel);
+            resultPanel->Controls->Add(resultDetailLabel);
+            resultPanel->Controls->Add(againButton);
+            resultPanel->Controls->Add(homeButton);
+            this->Controls->Add(resultPanel);
+            resultPanel->BringToFront();
+        }
+
+        void ShowEndGameScreen()
+        {
+            if (resultPanel == nullptr) return;
+
+            bool won = cpuHp <= 0;
+            resultTitleLabel->Text = won ? L"VICTORY" : L"DEFEAT";
+            resultTitleLabel->ForeColor = won
+                ? Color::FromArgb(128, 218, 160)
+                : Color::FromArgb(241, 115, 126);
+            resultDetailLabel->Text = won
+                ? L"You defeated the CPU opponent."
+                : L"Your HP has reached zero. The CPU wins this duel.";
+            resultPanel->Visible = true;
+            resultPanel->BringToFront();
+        }
+
+        void OnReturnHome(Object^ sender, EventArgs^ e)
+        {
+            if (resultPanel != nullptr) resultPanel->Visible = false;
+            if (settingsPanel != nullptr) settingsPanel->Visible = false;
+            homePanel->Visible = true;
+            homePanel->BringToFront();
         }
 
         void BuildSettingsScreen()
@@ -497,13 +556,6 @@ namespace CppCLRWinFormsProject {
                 if (settingsPanel->Visible) settingsPanel->BringToFront();
                 e->Handled = true;
             }
-        }
-
-        void OnReturnHome(Object^ sender, EventArgs^ e)
-        {
-            settingsPanel->Visible = false;
-            homePanel->Visible = true;
-            homePanel->BringToFront();
         }
 
         void OnStartNewGameFromSettings(Object^ sender, EventArgs^ e)
@@ -591,6 +643,7 @@ namespace CppCLRWinFormsProject {
                 settingsDifficultyBox->SelectedIndex = difficulty;
 
             StartNewGame();
+            if (resultPanel != nullptr) resultPanel->Visible = false;
             if (playerCardDisplay != nullptr) {
                 ClearCardImage(playerCardDisplay);
                 ClearCardImage(cpuCardDisplay);
@@ -724,7 +777,8 @@ namespace CppCLRWinFormsProject {
                 String^ icon = ItemIcon(i);
                 itemButtons[i]->Text = (used ? L"[X]  " : L"") + icon + L"\r\n" + itemNames[i];
             }
-            playAgainButton->Visible = gameOver;
+            playAgainButton->Visible = false;
+            if (gameOver) ShowEndGameScreen();
         }
 
         void OnHandCardClick(Object^ sender, EventArgs^ e)
@@ -916,6 +970,7 @@ namespace CppCLRWinFormsProject {
                 resultLabel->ForeColor = gold;
                 statusLabel->Text = L"Match finished. Press PLAY AGAIN to start a new duel.";
                 Log(cpuHp <= 0 ? L"Victory! You won the duel." : L"Defeat. The CPU won the duel.");
+                ShowEndGameScreen();
             }
             else {
                 if (playerHand->Count == 0 || cpuHand->Count == 0)
