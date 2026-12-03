@@ -603,6 +603,10 @@ namespace CppCLRWinFormsProject {
             if (item == 6 && playerHand->Count == 0) return;
             if (item == 7 && (playerHand->Count == 0 || cpuHand->Count == 0)) return;
 
+            // Item effects can change the hand, so require a fresh card selection afterward.
+            selectedCardIndex = -1;
+            playerCardDisplay->Text = L"?";
+            playerCardDisplay->BackColor = panel2;
             playerItems[item] = true;
             playerUsedItemThisRound = true;
             switch (item) {
