@@ -636,6 +636,14 @@ namespace CppCLRWinFormsProject {
             battleLog->AppendText(String::Format(L"[R{0:00}] {1}\r\n", roundNumber, message));
         }
 
+        String^ ItemIcon(int index)
+        {
+            array<String^>^ icons = gcnew array<String^>{
+                L"◎", L"◇", L"✂", L"†", L"▣", L"+", L"↻", L"⇄"
+            };
+            return icons[index];
+        }
+
         void UpdateInterface()
         {
             if (playerHpLabel == nullptr) return;
@@ -671,7 +679,7 @@ namespace CppCLRWinFormsProject {
                 itemButtons[i]->Enabled = !gameOver && !used && !playerUsedItemThisRound;
                 itemButtons[i]->BackColor = used ? Color::FromArgb(55, 56, 62) : panel2;
                 itemButtons[i]->ForeColor = used ? Color::FromArgb(115, 117, 126) : Color::White;
-                String^ icon = gcnew array<String^>{ L"◎", L"◇", L"✂", L"†", L"▣", L"+", L"↻", L"⇄" }[i];
+                String^ icon = ItemIcon(i);
                 itemButtons[i]->Text = (used ? L"[X]  " : L"") + icon + L"\r\n" + itemNames[i];
             }
             playAgainButton->Visible = gameOver;
