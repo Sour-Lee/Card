@@ -133,5 +133,14 @@ namespace CardDuel
         Add(L"log.redeal",      L"棄牌堆重新洗牌並發牌", L"Discard pile reshuffled and redealt");
         Add(L"result.win",      L"你贏了！", L"You win!");
         Add(L"result.lose",     L"你輸了…", L"You lose...");
+
+        // ---- Map ----
+        Add(L"map.title", L"選擇前進的路線", L"Choose Your Path");
+        Add(L"map.battle", L"戰鬥", L"Battle");
+        Add(L"map.rest", L"休息", L"Rest");
+        Add(L"map.boss", L"Boss", L"BOSS");
+        Add(L"map.hp", L"生命：{0} / 3", L"HP: {0} / 3");
+        Add(L"map.rest.healed", L"在休息區恢復了 {0} 點 HP", L"Rested and restored {0} HP");
+        Add(L"map.run.clear", L"你通過了所有樓層並擊敗 Boss！", L"You cleared every floor and defeated the Boss!");
     }
 }

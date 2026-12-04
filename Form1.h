@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "Data/Strings.h"
+#include "GameLogic/MapGenerator.h"
 
 namespace CppCLRWinFormsProject {
 
@@ -113,6 +114,19 @@ namespace CppCLRWinFormsProject {
         Panel^ difficultyPanel;
         Dictionary<Control^, String^>^ localizedKeys;
 
+        CardDuel::GameMap^ gameMap;
+        CardDuel::MapNode^ currentNode;
+        Panel^ mapPanel;
+        Label^ mapHpLabel;
+        Label^ mapStatusLabel;
+        Dictionary<CardDuel::MapNode^, Button^>^ mapButtons;
+        Button^ resultAgainButton;
+        Button^ resultContinueButton;
+        int runHp;
+        int runDifficulty;
+        literal int RestHeal = 2;
+
+
         // ------------------------------------------------------------------
         // Text helpers
         // ------------------------------------------------------------------
@@ -151,10 +165,176 @@ namespace CppCLRWinFormsProject {
         }
 
         // ------------------------------------------------------------------
+        // Map
+        // ------------------------------------------------------------------
+        Point NodeCenter(CardDuel::MapNode^ n)
+        {
+            int mid = this->ClientSize.Width / 2;
+            int cx = (n->Floor == CardDuel::GameMap::Floors - 1)
+                ? mid
+                : mid + (int)((n->Col - (CardDuel::GameMap::Cols - 1) / 2.0) * 190);
+            int cy = 620 - n->Floor * 115;
+            return Point(cx, cy);
+        }
+
+        void BuildMapScreen()
+        {
+            mapPanel = gcnew Panel();
+            mapPanel->Dock = DockStyle::Fill;
+            mapPanel->BackColor = bg;
+            mapPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawMapEdges);
+
+            Label^ title = MakeLabel(L"", 120, 16, 880, 40, 20, gold, true);
+            RegisterLocalizedKey(title, L"map.title");
+            title->TextAlign = ContentAlignment::MiddleCenter;
+
+            mapStatusLabel = MakeLabel(L"", 120, 58, 880, 24, 11, muted, true);
+            mapStatusLabel->TextAlign = ContentAlignment::MiddleCenter;
+
+            mapHpLabel = MakeLabel(L"", 30, 22, 240, 28, 13, Color::FromArgb(128, 218, 160), true);
+
+            mapPanel->Controls->Add(title);
+            mapPanel->Controls->Add(mapStatusLabel);
+            mapPanel->Controls->Add(mapHpLabel);
+            mapButtons = gcnew Dictionary<CardDuel::MapNode^, Button^>();
+            mapPanel->Visible = false;
+            this->Controls->Add(mapPanel);
+        }
+
+        void RebuildMapButtons()
+        {
+            for each (KeyValuePair<CardDuel::MapNode^, Button^> kv in mapButtons) {
+                localizedKeys->Remove(kv.Value);
+                mapPanel->Controls->Remove(kv.Value);
+                delete kv.Value;
+            }
+            mapButtons->Clear();
+
+            for each (CardDuel::MapNode ^ n in gameMap->Nodes) {
+                bool isBoss = n->Type == CardDuel::MapNodeType::Boss;
+                int size = isBoss ? 96 : 76;
+                Point c = NodeCenter(n);
+                Button^ b = MakeButton(L"", c.X - size / 2, c.Y - size / 2, size, size, panel2, Color::White);
+                b->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
+                b->Tag = n;
+                b->Click += gcnew EventHandler(this, &Form1::OnMapNodeClick);
+                String^ key = isBoss ? L"map.boss"
+                    : (n->Type == CardDuel::MapNodeType::Rest ? L"map.rest" : L"map.battle");
+                RegisterLocalizedKey(b, key);
+                mapPanel->Controls->Add(b);
+                mapButtons->Add(n, b);
+            }
+        }
+
+        bool IsSelectable(CardDuel::MapNode^ n)
+        {
+            if (currentNode == nullptr) return n->Floor == 0;
+            return currentNode->Next->Contains(n);
+        }
+
+        void RefreshMap()
+        {
+            for each (KeyValuePair<CardDuel::MapNode^, Button^> kv in mapButtons) {
+                CardDuel::MapNode^ n = kv.Key;
+                Button^ b = kv.Value;
+                bool sel = IsSelectable(n);
+                b->Enabled = sel;
+                if (n == currentNode) {
+                    b->BackColor = gold; b->ForeColor = Color::FromArgb(28, 28, 32);
+                }
+                else if (n->Visited) {
+                    b->BackColor = Color::FromArgb(55, 56, 62); b->ForeColor = Color::FromArgb(115, 117, 126);
+                }
+                else if (sel) {
+                    b->BackColor = panel2; b->ForeColor = Color::White;
+                    b->FlatAppearance->BorderColor = gold;
+                }
+                else {
+                    b->BackColor = panel; b->ForeColor = muted;
+                }
+            }
+            mapHpLabel->Text = String::Format(Tr(L"map.hp"), runHp);
+            mapPanel->Invalidate();
+        }
+
+        void DrawMapEdges(Object^ sender, PaintEventArgs^ e)
+        {
+            if (gameMap == nullptr) return;
+            Graphics^ g = e->Graphics;
+            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+            Pen^ dimPen = gcnew Pen(Color::FromArgb(110, 80, 80), 3.0f);
+            Pen^ hotPen = gcnew Pen(gold, 4.0f);
+            for each (CardDuel::MapNode ^ n in gameMap->Nodes)
+                for each (CardDuel::MapNode ^ nx in n->Next) {
+                    bool hot = (n == currentNode) || (n->Visited && nx->Visited);
+                    g->DrawLine(hot ? hotPen : dimPen, NodeCenter(n), NodeCenter(nx));
+                }
+            delete dimPen;
+            delete hotPen;
+        }
+
+        void StartRun()
+        {
+            runHp = 3;
+            currentNode = nullptr;
+            gameMap = CardDuel::GameMap::Generate(rng);
+            RebuildMapButtons();
+            mapStatusLabel->Text = L"";
+            ShowMapScreen();
+        }
+
+        void ShowMapScreen()
+        {
+            resultPanel->Visible = false;
+            itemBoxPanel->Visible = false;
+            initialCompositionPanel->Visible = false;
+            RefreshMap();
+            mapPanel->Visible = true;
+            mapPanel->BringToFront();
+            settingsPanel->BringToFront();
+        }
+
+        void OnMapNodeClick(Object^ sender, EventArgs^ e)
+        {
+            CardDuel::MapNode^ node = safe_cast<CardDuel::MapNode^>(safe_cast<Button^>(sender)->Tag);
+            if (!IsSelectable(node)) return;
+            currentNode = node;
+            node->Visited = true;
+
+            if (node->Type == CardDuel::MapNodeType::Rest) {
+                int before = runHp;
+                runHp = Math::Min(3, runHp + RestHeal);
+                mapStatusLabel->Text = String::Format(Tr(L"map.rest.healed"), runHp - before);
+                RefreshMap();
+                return;
+            }
+            mapStatusLabel->Text = L"";
+            mapPanel->Visible = false;
+            StartBattle(node->Type == CardDuel::MapNodeType::Boss);
+        }
+
+        void StartBattle(bool boss)
+        {
+            difficulty = boss ? 2 : runDifficulty;   // Boss 固定困難
+            StartNewGame();
+            ResetBoardDisplay();
+            ShowInitialCompositionScreen();
+        }
+
+        void OnResultContinue(Object^ sender, EventArgs^ e)
+        {
+            runHp = playerHp;       // 帶著剩餘 HP 回地圖
+            ShowMapScreen();
+        }
+
+        // ------------------------------------------------------------------
         // Game setup
         // ------------------------------------------------------------------
+        
         void InitializeGame()
         {
+            runHp = 3;
+            runDifficulty = 0;
             playerHand = gcnew List<CardType>();
             cpuHand = gcnew List<CardType>();
             discardPile = gcnew List<CardType>();
@@ -176,7 +356,7 @@ namespace CppCLRWinFormsProject {
 
         void StartNewGame()
         {
-            playerHp = 3;
+            playerHp = runHp;
             cpuHp = 3;
             roundNumber = 1;
             selectedCardIndex = -1;
@@ -552,6 +732,7 @@ namespace CppCLRWinFormsProject {
             BuildResultScreen();
             BuildInitialCompositionScreen();
             BuildDifficultyScreen();
+            BuildMapScreen();
 
             arena->SendToBack();
             portraitPanel->SendToBack();
@@ -647,10 +828,16 @@ namespace CppCLRWinFormsProject {
             resultDetailLabel = MakeLabel(Tr(L"ui.victory.detail"), 45, 125, 470, 52, 13, Color::White, false);
             resultDetailLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            Button^ againButton = MakeButton(L"", 70, 235, 190, 52, gold, Color::FromArgb(28, 28, 32));
-            RegisterLocalizedKey(againButton, L"ui.play.again");
-            againButton->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
-            againButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
+            resultAgainButton = MakeButton(L"", 70, 235, 190, 52, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalizedKey(resultAgainButton, L"ui.play.again");
+            resultAgainButton->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
+            resultAgainButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
+
+            resultContinueButton = MakeButton(L"", 70, 235, 190, 52, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalizedKey(resultContinueButton, L"ui.continue");
+            resultContinueButton->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
+            resultContinueButton->Click += gcnew EventHandler(this, &Form1::OnResultContinue);
+            resultContinueButton->Visible = false;
 
             Button^ homeButton = MakeButton(L"", 300, 235, 190, 52, panel2, Color::White);
             RegisterLocalizedKey(homeButton, L"ui.return.home");
@@ -659,7 +846,8 @@ namespace CppCLRWinFormsProject {
 
             resultPanel->Controls->Add(resultTitleLabel);
             resultPanel->Controls->Add(resultDetailLabel);
-            resultPanel->Controls->Add(againButton);
+            resultPanel->Controls->Add(resultAgainButton);
+            resultPanel->Controls->Add(resultContinueButton);
             resultPanel->Controls->Add(homeButton);
             this->Controls->Add(resultPanel);
             resultPanel->BringToFront();
@@ -670,11 +858,15 @@ namespace CppCLRWinFormsProject {
             if (resultPanel == nullptr) return;
 
             bool won = cpuHp <= 0;
+            bool bossWin = won && currentNode != nullptr && currentNode->Type == CardDuel::MapNodeType::Boss;
+            bool midWin = won && !bossWin;
+
             resultTitleLabel->Text = won ? Tr(L"ui.victory") : Tr(L"ui.defeat");
-            resultTitleLabel->ForeColor = won
-                ? Color::FromArgb(128, 218, 160)
-                : Color::FromArgb(241, 115, 126);
-            resultDetailLabel->Text = won ? Tr(L"ui.victory.detail") : Tr(L"ui.defeat.detail");
+            resultTitleLabel->ForeColor = won ? Color::FromArgb(128, 218, 160) : Color::FromArgb(241, 115, 126);
+            resultDetailLabel->Text = bossWin ? Tr(L"map.run.clear")
+                : (won ? Tr(L"ui.victory.detail") : Tr(L"ui.defeat.detail"));
+            resultAgainButton->Visible = !midWin;
+            resultContinueButton->Visible = midWin;
             resultPanel->Visible = true;
             resultPanel->BringToFront();
         }
@@ -685,6 +877,7 @@ namespace CppCLRWinFormsProject {
             if (settingsPanel != nullptr) settingsPanel->Visible = false;
             if (difficultyPanel != nullptr) difficultyPanel->Visible = false;
             if (initialCompositionPanel != nullptr) initialCompositionPanel->Visible = false;
+            if (mapPanel != nullptr) mapPanel->Visible = false;
             homePanel->Visible = true;
             homePanel->BringToFront();
         }
@@ -795,19 +988,6 @@ namespace CppCLRWinFormsProject {
             UpdateInterface();
         }
 
-        void OnStartNewGameFromSettings(Object^ sender, EventArgs^ e)
-        {
-            if (settingsDifficultyBox->SelectedIndex >= 0)
-                difficulty = settingsDifficultyBox->SelectedIndex;
-            if (startDifficultyBox != nullptr)
-                startDifficultyBox->SelectedIndex = difficulty;
-            StartNewGame();
-            ResetBoardDisplay();
-            settingsPanel->Visible = false;
-            if (homePanel != nullptr) homePanel->Visible = false;
-            if (difficultyPanel != nullptr) difficultyPanel->Visible = false;
-            ShowInitialCompositionScreen();
-        }
 
         void BuildHomeScreen()
         {
@@ -891,13 +1071,11 @@ namespace CppCLRWinFormsProject {
         void OnDifficultyConfirmed(Object^ sender, EventArgs^ e)
         {
             if (startDifficultyBox->SelectedIndex >= 0)
-                difficulty = startDifficultyBox->SelectedIndex;
+                runDifficulty = startDifficultyBox->SelectedIndex;
             if (settingsDifficultyBox != nullptr)
-                settingsDifficultyBox->SelectedIndex = difficulty;
-            StartNewGame();
-            ResetBoardDisplay();
+                settingsDifficultyBox->SelectedIndex = runDifficulty;
             difficultyPanel->Visible = false;
-            ShowInitialCompositionScreen();
+            StartRun();
         }
 
         void OnStartGame(Object^ sender, EventArgs^ e)
@@ -905,6 +1083,23 @@ namespace CppCLRWinFormsProject {
             homePanel->Visible = false;
             difficultyPanel->Visible = true;
             difficultyPanel->BringToFront();
+        }
+
+        void OnStartNewGameFromSettings(Object^ sender, EventArgs^ e)
+        {
+            if (settingsDifficultyBox->SelectedIndex >= 0)
+                runDifficulty = settingsDifficultyBox->SelectedIndex;
+            if (startDifficultyBox != nullptr)
+                startDifficultyBox->SelectedIndex = runDifficulty;
+            settingsPanel->Visible = false;
+            if (homePanel != nullptr) homePanel->Visible = false;
+            if (difficultyPanel != nullptr) difficultyPanel->Visible = false;
+            StartRun();
+        }
+
+        void OnNewGame(Object^ sender, EventArgs^ e)
+        {
+            StartRun();
         }
 
         void OnExitGame(Object^ sender, EventArgs^ e)
@@ -1425,13 +1620,5 @@ namespace CppCLRWinFormsProject {
             AddNote(Tr(L"log.redeal"));
         }
 
-        void OnNewGame(Object^ sender, EventArgs^ e)
-        {
-            StartNewGame();
-            if (playerCardDisplay != nullptr) {
-                ResetBoardDisplay();
-                if (initialCompositionPanel != nullptr) ShowInitialCompositionScreen();
-            }
-        }
     };
 }
