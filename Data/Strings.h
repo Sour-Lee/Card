@@ -30,8 +30,9 @@ namespace CardDuel
         static void EnsureInit();
         static void Add(System::String^ key, System::String^ zhTW, System::String^ en);
 
-        static Language current;
-        static System::Collections::Generic::Dictionary<System::String^, System::String^>^ tableZhTW;
-        static System::Collections::Generic::Dictionary<System::String^, System::String^>^ tableEn;
+        // C++/CLI: static members of managed types must be initialised inside the class.
+        static Language current = Language::ZhTW;
+        static System::Collections::Generic::Dictionary<System::String^, System::String^>^ tableZhTW = nullptr;
+        static System::Collections::Generic::Dictionary<System::String^, System::String^>^ tableEn = nullptr;
     };
 }
