@@ -311,6 +311,10 @@ namespace CppCLRWinFormsProject {
             int cardW = 42, cardH = 62;
             float spread = Math::Min(54.0f, 300.0f / Math::Max(1, count - 1));
             float start = -spread * (count - 1) / 2.0f;
+            SolidBrush^ cardBrush = gcnew SolidBrush(Color::FromArgb(35, 25, 52));
+            Pen^ borderPen = gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f);
+            Pen^ innerPen = gcnew Pen(Color::FromArgb(135, 105, 190), 1.0f);
+            Pen^ centerPen = gcnew Pen(Color::FromArgb(235, 202, 125), 1.5f);
             for (int i = 0; i < count; ++i) {
                 float angle = start + spread * i;
                 Drawing2D::GraphicsState^ state = g->Save();
@@ -319,13 +323,17 @@ namespace CppCLRWinFormsProject {
                 g->TranslateTransform(x, y);
                 g->RotateTransform(angle);
                 Rectangle card(-cardW / 2, -cardH / 2, cardW, cardH);
-                g->FillRectangle(gcnew SolidBrush(Color::FromArgb(35, 25, 52)), card);
-                g->DrawRectangle(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), card);
-                g->DrawRectangle(gcnew Pen(Color::FromArgb(135, 105, 190), 1.0f), -cardW / 2 + 4, -cardH / 2 + 4, cardW - 8, cardH - 8);
-                g->DrawEllipse(gcnew Pen(Color::FromArgb(235, 202, 125), 1.5f), -7, -7, 14, 14);
+                g->FillRectangle(cardBrush, card);
+                g->DrawRectangle(borderPen, card);
+                g->DrawRectangle(innerPen, -cardW / 2 + 4, -cardH / 2 + 4, cardW - 8, cardH - 8);
+                g->DrawEllipse(centerPen, -7, -7, 14, 14);
                 g->Restore(state);
                 delete state;
             }
+            delete cardBrush;
+            delete borderPen;
+            delete innerPen;
+            delete centerPen;
         }
 
         void ShowCardImage(Label^ display, CardType card)
