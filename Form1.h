@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 
 namespace CppCLRWinFormsProject {
 
@@ -17,9 +18,9 @@ namespace CppCLRWinFormsProject {
         Form1()
         {
             rng = gcnew Random();
-            bg = Color::FromArgb(24, 25, 32); panel = Color::FromArgb(36, 38, 48);
-            panel2 = Color::FromArgb(48, 50, 62); gold = Color::FromArgb(218, 174, 96);
-            muted = Color::FromArgb(174, 178, 192);
+            bg = Color::FromArgb(24, 17, 22); panel = Color::FromArgb(48, 29, 31);
+            panel2 = Color::FromArgb(67, 39, 39); gold = Color::FromArgb(226, 177, 112);
+            muted = Color::FromArgb(205, 169, 139);
             InitializeGame();
             BuildInterface();
             BuildHomeScreen();
@@ -213,84 +214,33 @@ namespace CppCLRWinFormsProject {
         }
 
 
+        String^ AssetPath(String^ relativePath)
+        {
+            return System::IO::Path::Combine(Application::StartupPath, relativePath);
+        }
+
+        Bitmap^ LoadAsset(String^ relativePath)
+        {
+            String^ path = AssetPath(relativePath);
+            if (!System::IO::File::Exists(path))
+                return nullptr;
+            Image^ source = Image::FromFile(path);
+            Bitmap^ copy = gcnew Bitmap(source);
+            delete source;
+            return copy;
+        }
+
         Bitmap^ CreateCardImage(CardType card)
         {
-            Bitmap^ image = gcnew Bitmap(150, 105);
-            Graphics^ g = Graphics::FromImage(image);
-            g->ScaleTransform(0.75f, 0.7777778f);
-            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
-            g->Clear(CardColor(card));
-
-            Pen^ darkPen = gcnew Pen(Color::FromArgb(35, 37, 44), 5.0f);
-            SolidBrush^ darkBrush = gcnew SolidBrush(Color::FromArgb(35, 37, 44));
-            SolidBrush^ lightBrush = gcnew SolidBrush(Color::FromArgb(245, 240, 226));
-
-            if (card == CardType::Rock) {
-                array<Point>^ rock = gcnew array<Point>{
-                    Point(61, 73), Point(72, 43), Point(103, 29),
-                    Point(133, 48), Point(145, 80), Point(122, 99),
-                    Point(79, 96)
-                };
-                g->FillPolygon(darkBrush, rock);
-                g->DrawPolygon(gcnew Pen(Color::FromArgb(225, 225, 220), 3.0f), rock);
-                g->DrawLine(gcnew Pen(Color::FromArgb(135, 145, 157), 3.0f), 85, 58, 111, 44);
-                g->DrawLine(gcnew Pen(Color::FromArgb(135, 145, 157), 3.0f), 111, 44, 130, 63);
-            }
-            else if (card == CardType::Paper) {
-                array<Point>^ sheet = gcnew array<Point>{
-                    Point(73, 25), Point(119, 25), Point(139, 45),
-                    Point(139, 105), Point(73, 105)
-                };
-                g->FillPolygon(lightBrush, sheet);
-                g->DrawPolygon(darkPen, sheet);
-                g->DrawLine(darkPen, 119, 25, 119, 45);
-                g->DrawLine(darkPen, 119, 45, 139, 45);
-                for (int y = 57; y <= 87; y += 15)
-                    g->DrawLine(gcnew Pen(Color::FromArgb(150, 150, 145), 2.0f), 86, y, 124, y);
-            }
-            else {
-                g->DrawLine(darkPen, 84, 43, 128, 91);
-                g->DrawLine(darkPen, 128, 43, 84, 91);
-                g->DrawEllipse(darkPen, 62, 27, 35, 35);
-                g->DrawEllipse(darkPen, 62, 73, 35, 35);
-                g->FillEllipse(lightBrush, 72, 37, 15, 15);
-                g->FillEllipse(lightBrush, 72, 83, 15, 15);
-            }
-
-            Drawing::Font^ captionFont = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
-            String^ caption = CardName(card);
-            SizeF captionSize = g->MeasureString(caption, captionFont);
-            g->DrawString(caption, captionFont, darkBrush,
-                (200.0f - captionSize.Width) / 2.0f, 108.0f);
-
-            delete captionFont;
-            delete darkPen;
-            delete darkBrush;
-            delete lightBrush;
-            delete g;
-            return image;
+            String^ path = card == CardType::Rock ? L"Assets\\Cards\\card_rock.png" :
+                (card == CardType::Paper ? L"Assets\\Cards\\card_paper.png" :
+                    L"Assets\\Cards\\card_scissors.png");
+            return LoadAsset(path);
         }
 
         Bitmap^ CreateCardBackImage()
         {
-            Bitmap^ image = gcnew Bitmap(150, 105);
-            Graphics^ g = Graphics::FromImage(image);
-            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
-            g->Clear(Color::FromArgb(35, 25, 52));
-            Rectangle frame(5, 5, 140, 95);
-            g->FillRectangle(gcnew SolidBrush(Color::FromArgb(35, 25, 52)), frame);
-            g->DrawRectangle(gcnew Pen(Color::FromArgb(224, 181, 99), 4.0f), frame);
-            g->DrawRectangle(gcnew Pen(Color::FromArgb(120, 85, 164), 2.0f), 12, 12, 126, 81);
-            g->DrawEllipse(gcnew Pen(Color::FromArgb(235, 202, 125), 3.0f), 55, 28, 40, 40);
-            g->DrawEllipse(gcnew Pen(Color::FromArgb(135, 105, 190), 2.0f), 63, 36, 24, 24);
-            array<Point>^ star = gcnew array<Point>{ Point(75, 18), Point(81, 39), Point(102, 48), Point(81, 57), Point(75, 78), Point(69, 57), Point(48, 48), Point(69, 39) };
-            g->DrawPolygon(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), star);
-            g->DrawLine(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), 25, 22, 40, 37);
-            g->DrawLine(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), 125, 22, 110, 37);
-            g->DrawLine(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), 25, 82, 40, 67);
-            g->DrawLine(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), 125, 82, 110, 67);
-            delete g;
-            return image;
+            return LoadAsset(L"Assets\\Cards\\card_back.png");
         }
 
         void ShowCardBackImage(Label^ display)
@@ -298,23 +248,23 @@ namespace CppCLRWinFormsProject {
             if (display->Image != nullptr) { delete display->Image; display->Image = nullptr; }
             display->Text = L"";
             display->Image = CreateCardBackImage();
+            display->SizeMode = PictureBoxSizeMode::Zoom;
             display->ImageAlign = ContentAlignment::MiddleCenter;
             display->BackColor = Color::FromArgb(35, 25, 52);
         }
 
         void DrawCpuHandFan(Object^ sender, PaintEventArgs^ e)
         {
-            Graphics^ g = e->Graphics;
-            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
             int count = cpuHand == nullptr ? 0 : cpuHand->Count;
             if (count == 0) return;
+            Bitmap^ back = LoadAsset(L"Assets\\Cards\\card_back.png");
+            if (back == nullptr) return;
+            Graphics^ g = e->Graphics;
+            g->InterpolationMode = Drawing2D::InterpolationMode::NearestNeighbor;
+            g->PixelOffsetMode = Drawing2D::PixelOffsetMode::Half;
             int cardW = 42, cardH = 62;
             float spread = Math::Min(54.0f, 300.0f / Math::Max(1, count - 1));
             float start = -spread * (count - 1) / 2.0f;
-            SolidBrush^ cardBrush = gcnew SolidBrush(Color::FromArgb(35, 25, 52));
-            Pen^ borderPen = gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f);
-            Pen^ innerPen = gcnew Pen(Color::FromArgb(135, 105, 190), 1.0f);
-            Pen^ centerPen = gcnew Pen(Color::FromArgb(235, 202, 125), 1.5f);
             for (int i = 0; i < count; ++i) {
                 float angle = start + spread * i;
                 Drawing2D::GraphicsState^ state = g->Save();
@@ -322,18 +272,11 @@ namespace CppCLRWinFormsProject {
                 float y = 75.0f - Math::Abs(angle) * 0.42f;
                 g->TranslateTransform(x, y);
                 g->RotateTransform(angle);
-                Rectangle card(-cardW / 2, -cardH / 2, cardW, cardH);
-                g->FillRectangle(cardBrush, card);
-                g->DrawRectangle(borderPen, card);
-                g->DrawRectangle(innerPen, -cardW / 2 + 4, -cardH / 2 + 4, cardW - 8, cardH - 8);
-                g->DrawEllipse(centerPen, -7, -7, 14, 14);
+                g->DrawImage(back, Rectangle(-cardW / 2, -cardH / 2, cardW, cardH));
                 g->Restore(state);
                 delete state;
             }
-            delete cardBrush;
-            delete borderPen;
-            delete innerPen;
-            delete centerPen;
+            delete back;
         }
 
         void ShowCardImage(Label^ display, CardType card)
@@ -344,8 +287,9 @@ namespace CppCLRWinFormsProject {
             }
             display->Text = L"";
             display->Image = CreateCardImage(card);
+            display->SizeMode = PictureBoxSizeMode::Zoom;
             display->ImageAlign = ContentAlignment::MiddleCenter;
-            display->BackColor = CardColor(card);
+            display->BackColor = Color::FromArgb(42, 26, 28);
         }
 
         void ClearCardImage(Label^ display)
@@ -451,14 +395,14 @@ namespace CppCLRWinFormsProject {
 
             // RIGHT: reserved opponent portrait, battle log, and item cards.
             Panel^ portraitPanel = MakePanel(744, 18, 354, 164);
-            portraitPanel->BackColor = Color::FromArgb(44, 31, 37);
+            portraitPanel->BackColor = Color::FromArgb(43, 27, 31);
             this->Controls->Add(portraitPanel);
             Label^ portraitCaption = MakeLabel(L"OPPONENT HAND", 758, 28, 326, 18, 9, gold, true);
             portraitCaption->TextAlign = ContentAlignment::MiddleCenter;
             cpuHandFanPanel = gcnew Panel();
             cpuHandFanPanel->Location = Point(758, 52);
             cpuHandFanPanel->Size = Drawing::Size(326, 118);
-            cpuHandFanPanel->BackColor = Color::FromArgb(44, 31, 37);
+            cpuHandFanPanel->BackColor = Color::FromArgb(43, 27, 31);
             cpuHandFanPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawCpuHandFan);
             this->Controls->Add(portraitCaption);
             this->Controls->Add(cpuHandFanPanel);
@@ -473,8 +417,8 @@ namespace CppCLRWinFormsProject {
             battleLog->ReadOnly = true;
             battleLog->ScrollBars = ScrollBars::None;
             battleLog->BorderStyle = BorderStyle::None;
-            battleLog->BackColor = panel;
-            battleLog->ForeColor = Color::FromArgb(220, 222, 230);
+            battleLog->BackColor = Color::FromArgb(35, 24, 27);
+            battleLog->ForeColor = Color::FromArgb(226, 205, 179);
             battleLog->Font = gcnew Drawing::Font(L"Consolas", 10, FontStyle::Bold);
             battleLog->Location = Point(758, 231);
             battleLog->Size = Drawing::Size(326, 155);
@@ -497,20 +441,26 @@ namespace CppCLRWinFormsProject {
             itemToolTip->InitialDelay = 350;
             itemToolTip->ReshowDelay = 100;
             itemToolTip->AutoPopDelay = 12000;
-            array<String^>^ itemIcons = gcnew array<String^>{
-                L"O", L"D", L"X", L"T", L"#", L"+", L"R", L"E"
+            array<String^>^ itemAssets = gcnew array<String^>{
+                L"item_magnifying_glass.png", L"item_crystal_ball.png",
+                L"item_card_cutter.png", L"item_cursed_dagger.png",
+                L"item_shield.png", L"item_health_potion.png",
+                L"item_transformer.png", L"item_exchanger.png"
             };
             for (int i = 0; i < 8; ++i) {
                 int col = i % 2;
                 int row = i / 2;
-                itemButtons[i] = MakeButton(itemIcons[i] + L"  " + itemNames[i],
+                itemButtons[i] = MakeButton(itemNames[i],
                     12 + col * 166, 48 + row * 62, 158, 54, panel2, Color::White);
-                itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 8.5f, FontStyle::Bold);
-                itemButtons[i]->TextAlign = ContentAlignment::MiddleCenter;
+                itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 8.0f, FontStyle::Bold);
+                itemButtons[i]->TextAlign = ContentAlignment::MiddleLeft;
+                itemButtons[i]->Image = LoadAsset(L"Assets\\Items\\" + itemAssets[i]);
+                itemButtons[i]->ImageAlign = ContentAlignment::MiddleLeft;
+                itemButtons[i]->TextImageRelation = TextImageRelation::ImageBeforeText;
                 itemButtons[i]->Tag = i;
                 itemButtons[i]->Click += gcnew EventHandler(this, &Form1::OnItemClick);
-                itemButtons[i]->FlatAppearance->BorderColor = Color::FromArgb(116, 91, 65);
-                itemToolTip->SetToolTip(itemButtons[i], itemNames[i] + L"\r\n" + itemDescriptions[i]);
+                itemButtons[i]->FlatAppearance->BorderColor = Color::FromArgb(132, 78, 65);
+                itemToolTip->SetToolTip(itemButtons[i], itemNames[i] + L"\\r\\n" + itemDescriptions[i]);
                 itemBoxPanel->Controls->Add(itemButtons[i]);
             }
 
