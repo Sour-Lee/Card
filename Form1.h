@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "Data/Strings.h"
 
 namespace CppCLRWinFormsProject {
 
@@ -18,6 +19,8 @@ namespace CppCLRWinFormsProject {
         Form1()
         {
             localizedControls = gcnew Dictionary<Control^, array<String^>^>();
+            localizedKeys = gcnew Dictionary<Control^, String^>();
+            CardDuel::Strings::SetLanguage(CardDuel::Language::En);
             rng = gcnew Random();
             bg = Color::FromArgb(24, 17, 22); panel = Color::FromArgb(48, 29, 31);
             panel2 = Color::FromArgb(67, 39, 39); gold = Color::FromArgb(226, 177, 112);
@@ -111,6 +114,7 @@ namespace CppCLRWinFormsProject {
         ComboBox^ startDifficultyBox;
         Panel^ difficultyPanel;
         Dictionary<Control^, array<String^>^>^ localizedControls;
+        Dictionary<Control^, String^>^ localizedKeys;
 
         void InitializeGame()
         {
@@ -332,14 +336,28 @@ namespace CppCLRWinFormsProject {
             return traditionalChinese ? chinese : english;
         }
 
+        String^ Text(String^ key)
+        {
+            return CardDuel::Strings::Get(key);
+        }
+
         void RegisterLocalized(Control^ control, String^ english, String^ chinese)
         {
             localizedControls[control] = gcnew array<String^>{ english, chinese };
             control->Text = TextForLanguage(english, chinese);
         }
 
+        void RegisterLocalizedKey(Control^ control, String^ key)
+        {
+            localizedKeys[control] = key;
+            control->Text = CardDuel::Strings::Get(key);
+        }
+
         void ApplyLanguage()
         {
+            for each (KeyValuePair<Control^, String^> entry in localizedKeys)
+                entry.Key->Text = CardDuel::Strings::Get(entry.Value);
+
             for each (KeyValuePair<Control^, array<String^>^> entry in localizedControls)
                 entry.Key->Text = TextForLanguage(entry.Value[0], entry.Value[1]);
 
@@ -371,6 +389,8 @@ namespace CppCLRWinFormsProject {
         {
             if (settingsLanguageBox == nullptr || settingsLanguageBox->SelectedIndex < 0) return;
             traditionalChinese = settingsLanguageBox->SelectedIndex == 1;
+            CardDuel::Strings::SetLanguage(
+                traditionalChinese ? CardDuel::Language::ZhTW : CardDuel::Language::En);
             ApplyLanguage();
         }
 
@@ -397,7 +417,7 @@ namespace CppCLRWinFormsProject {
             Color portraitColor = Color::FromArgb(43, 27, 31);
 
             settingsButton = MakeButton(L"SETTINGS", 22, 18, 112, 34, panel2, Color::White);
-            RegisterLocalized(settingsButton, L"SETTINGS", L"設定");
+            RegisterLocalizedKey(settingsButton, L"ui.settings");
             settingsButton->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
             this->Controls->Add(settingsButton);
 
@@ -440,7 +460,7 @@ namespace CppCLRWinFormsProject {
 
             // ===== LEFT: hand (y 498-636) =====
             Label^ handTitle = MakeLabel(L"YOUR HAND  /  SELECT ONE CARD", 28, 498, 450, 22, 10, muted, true);
-            RegisterLocalized(handTitle, L"YOUR HAND  /  SELECT ONE CARD", L"你的手牌／選擇一張卡牌");
+            RegisterLocalizedKey(handTitle, L"ui.hand.select");
             this->Controls->Add(handTitle);
             handButtons = gcnew array<Button^>(5);
             for (int i = 0; i < 5; ++i) {
@@ -453,7 +473,7 @@ namespace CppCLRWinFormsProject {
             }
 
             playCardButton = MakeButton(L"PLAY CARD", 205, 652, 330, 54, gold, Color::FromArgb(28, 28, 32));
-            RegisterLocalized(playCardButton, L"PLAY CARD", L"出牌");
+            RegisterLocalizedKey(playCardButton, L"ui.playcard");
             playCardButton->Font = gcnew Drawing::Font(L"Segoe UI", 13, FontStyle::Bold);
             playCardButton->Enabled = false;
             playCardButton->Click += gcnew EventHandler(this, &Form1::OnPlayCardClick);
@@ -727,7 +747,7 @@ namespace CppCLRWinFormsProject {
             settingsPanel->BorderStyle = BorderStyle::FixedSingle;
 
             Label^ title = MakeLabel(L"GAME SETTINGS", 30, 25, 460, 42, 22, gold, true);
-            RegisterLocalized(title, L"GAME SETTINGS", L"遊戲設定");
+            RegisterLocalizedKey(title, L"ui.settings.title");
             title->TextAlign = ContentAlignment::MiddleCenter;
 
             Button^ homeButton = MakeButton(L"RETURN TO HOME", 35, 85, 215, 48, panel2, Color::White);
@@ -735,7 +755,7 @@ namespace CppCLRWinFormsProject {
             homeButton->Click += gcnew EventHandler(this, &Form1::OnReturnHome);
 
             Button^ restartButton = MakeButton(L"START NEW GAME", 270, 95, 215, 48, gold, Color::FromArgb(28, 28, 32));
-            RegisterLocalized(restartButton, L"START NEW GAME", L"開始新遊戲");
+            RegisterLocalizedKey(restartButton, L"ui.start.new");
             restartButton->Click += gcnew EventHandler(this, &Form1::OnStartNewGameFromSettings);
 
             Label^ languageTitle = MakeLabel(L"LANGUAGE", 35, 155, 450, 28, 11, muted, true);
@@ -838,12 +858,12 @@ namespace CppCLRWinFormsProject {
             description->TextAlign = ContentAlignment::MiddleCenter;
 
             Button^ startButton = MakeButton(L"START GAME", 390, 400, 340, 58, gold, Color::FromArgb(28, 28, 32));
-            RegisterLocalized(startButton, L"START GAME", L"?}?l?C??");
+            RegisterLocalizedKey(startButton, L"ui.start");
             startButton->Font = gcnew Drawing::Font(L"Segoe UI", 14, FontStyle::Bold);
             startButton->Click += gcnew EventHandler(this, &Form1::OnStartGame);
 
             Button^ settingsHomeButton = MakeButton(L"SETTINGS", 390, 475, 340, 48, panel2, Color::White);
-            RegisterLocalized(settingsHomeButton, L"SETTINGS", L"?]?w");
+            RegisterLocalizedKey(settingsHomeButton, L"ui.settings");
             settingsHomeButton->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
 
             Button^ exitButton = MakeButton(L"EXIT GAME", 430, 540, 260, 44, panel2, Color::White);
@@ -875,7 +895,7 @@ namespace CppCLRWinFormsProject {
             difficultyPanel->BorderStyle = BorderStyle::FixedSingle;
 
             Label^ title = MakeLabel(L"SELECT CPU DIFFICULTY", 30, 30, 460, 42, 22, gold, true);
-            RegisterLocalized(title, L"SELECT CPU DIFFICULTY", L"????? CPU ????");
+            RegisterLocalizedKey(title, L"ui.select.difficulty");
             title->TextAlign = ContentAlignment::MiddleCenter;
 
             startDifficultyBox = gcnew ComboBox();
@@ -890,7 +910,7 @@ namespace CppCLRWinFormsProject {
             startDifficultyBox->FlatStyle = FlatStyle::Flat;
 
             Button^ confirm = MakeButton(L"CONFIRM", 160, 190, 200, 48, gold, Color::FromArgb(28, 28, 32));
-            RegisterLocalized(confirm, L"CONFIRM", L"?T?{?}?l");
+            RegisterLocalizedKey(confirm, L"ui.confirm");
             confirm->Click += gcnew EventHandler(this, &Form1::OnDifficultyConfirmed);
 
             difficultyPanel->Controls->Add(title);
