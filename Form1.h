@@ -958,6 +958,7 @@ namespace CppCLRWinFormsProject {
             selectedCardIndex = index;
             CardType selected = playerHand[index];
             ShowCardBackImage(playerCardDisplay);
+            ShowCardBackImage(cpuCardDisplay);
             resultLabel->Text = L"Card selected. Press PLAY CARD to reveal both cards.";
             resultLabel->ForeColor = gold;
             statusLabel->Text = L"Card selected. You can choose another card or press PLAY CARD.";
@@ -1014,6 +1015,7 @@ namespace CppCLRWinFormsProject {
             // Item effects can change the hand, so require a fresh card selection afterward.
             selectedCardIndex = -1;
             ClearCardImage(playerCardDisplay);
+            ClearCardImage(cpuCardDisplay);
             playerItems[item] = true;
             playerUsedItemThisRound = true;
             switch (item) {
