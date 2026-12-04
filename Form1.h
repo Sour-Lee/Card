@@ -323,7 +323,7 @@ namespace CppCLRWinFormsProject {
                 float angle = count == 1
                     ? 0.0f
                     : -maxAngle + (2.0f * maxAngle * i / (count - 1));
-                float offset = (i - (count - 1) / 2.0f) * 60.0f;
+                float offset = (i - (count - 1) / 2.0f) * 50.0f;
                 float y = 64.0f + Math::Abs(angle) * 0.2f;
                 Drawing2D::GraphicsState^ state = g->Save();
                 float x = cpuHandFanPanel->Width / 2.0f + offset;
@@ -405,7 +405,7 @@ namespace CppCLRWinFormsProject {
             cpuHpLabel = MakeLabel(L"", 510, 72, 190, 28, 14, Color::FromArgb(241, 115, 126), true);
             cpuHpLabel->BackColor = panel;
 
-            cpuCardDisplay = MakeLabel(L"", 334, 118, 75, 105, 12, Color::White, true);
+            cpuCardDisplay = MakeLabel(L"", 297, 118, 150, 105, 12, Color::White, true);
             cpuCardDisplay->BackColor = panel;
             cpuCardDisplay->BorderStyle = BorderStyle::None;
             cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
@@ -420,7 +420,7 @@ namespace CppCLRWinFormsProject {
             statusLabel->BackColor = panel;
             statusLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            playerCardDisplay = MakeLabel(L"", 334, 284, 75, 105, 12, Color::White, true);
+            playerCardDisplay = MakeLabel(L"", 297, 284, 150, 105, 12, Color::White, true);
             playerCardDisplay->BackColor = panel;
             playerCardDisplay->BorderStyle = BorderStyle::None;
             playerCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
@@ -443,7 +443,7 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(handTitle);
             handButtons = gcnew array<Button^>(5);
             for (int i = 0; i < 5; ++i) {
-                handButtons[i] = MakeButton(L"", 28 + i * 135, 524, 122, 105, panel2, Color::White);
+                handButtons[i] = MakeButton(L"", 28 + i * 135, 524, 122, 112, panel2, Color::White);
                 handButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
                 handButtons[i]->TextAlign = ContentAlignment::MiddleCenter;
                 handButtons[i]->Tag = i;
@@ -995,18 +995,16 @@ namespace CppCLRWinFormsProject {
                     handButtons[i]->Image = img;
                     handButtons[i]->ImageAlign = ContentAlignment::MiddleCenter;
                     handButtons[i]->BackColor = img == nullptr ? panel2 : Color::Transparent;
-                    handButtons[i]->FlatAppearance->BorderSize = i == selectedCardIndex ? 2 : (img == nullptr ? 1 : 0);
-                    handButtons[i]->FlatAppearance->BorderColor = i == selectedCardIndex ? gold : Color::FromArgb(87, 89, 104);
+                    handButtons[i]->FlatAppearance->BorderSize = img == nullptr ? 1 : 0;
                     handButtons[i]->AccessibleName = CardName(c);
                     handButtons[i]->Enabled = !roundAwaitingContinue;
-                    handButtons[i]->Visible = true;
+                    // Temporarily remove the selected card from the hand area.
+                    handButtons[i]->Visible = (i != selectedCardIndex);
                 }
                 else {
                     handButtons[i]->Text = L"";
                     handButtons[i]->Image = nullptr;
                     handButtons[i]->BackColor = panel2;
-                    handButtons[i]->FlatAppearance->BorderSize = 1;
-                    handButtons[i]->FlatAppearance->BorderColor = Color::FromArgb(87, 89, 104);
                     handButtons[i]->Enabled = false;
                     handButtons[i]->Visible = false;
                 }
