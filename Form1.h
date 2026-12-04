@@ -361,7 +361,7 @@ namespace CppCLRWinFormsProject {
                 for (int i = 0; i < itemButtons->Length; ++i)
                     itemToolTip->SetToolTip(itemButtons[i], ItemName(i) + L"\r\n" + ItemDesc(i));
             if (!roundAwaitingContinue && !gameOver && resultLabel != nullptr && selectedCardIndex < 0)
-                resultLabel->Text = Tr(L"ui.choose");
+                resultLabel->Text = L"";
             UpdateInterface();
         }
 
@@ -411,12 +411,12 @@ namespace CppCLRWinFormsProject {
             cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
             cpuCardDisplay->Visible = false;
 
-            resultLabel = MakeLabel(Tr(L"ui.choose"), 112, 232, 520, 28, 12, gold, true);
+            resultLabel = MakeLabel(L"", 112, 232, 520, 28, 12, gold, true);
             resultLabel->BackColor = panel;
             resultLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            // Secondary message line: item effects, CPU item use, shield blocks, tips.
-            statusLabel = MakeLabel(Tr(L"msg.tip.start"), 62, 260, 620, 20, 9.5f, muted, true);
+            // Secondary message line: item effects, CPU item use, and shield blocks.
+            statusLabel = MakeLabel(L"", 62, 260, 620, 20, 9.5f, muted, true);
             statusLabel->BackColor = panel;
             statusLabel->TextAlign = ContentAlignment::MiddleCenter;
 
@@ -789,9 +789,9 @@ namespace CppCLRWinFormsProject {
         {
             ClearCardImage(playerCardDisplay);
             ClearCardImage(cpuCardDisplay);
-            resultLabel->Text = Tr(L"ui.choose");
+            resultLabel->Text = L"";
             resultLabel->ForeColor = gold;
-            statusLabel->Text = Tr(L"msg.tip.start");
+            statusLabel->Text = L"";
             UpdateInterface();
         }
 
@@ -1043,9 +1043,9 @@ namespace CppCLRWinFormsProject {
             selectedCardIndex = index;
             ShowCardBackImage(playerCardDisplay);
             ShowCardBackImage(cpuCardDisplay);
-            resultLabel->Text = Tr(L"msg.card.selected");
+            resultLabel->Text = L"";
             resultLabel->ForeColor = gold;
-            statusLabel->Text = Tr(L"msg.card.reselect");
+            statusLabel->Text = L"";
             UpdateInterface();
         }
 
@@ -1060,9 +1060,9 @@ namespace CppCLRWinFormsProject {
                 selectedCardIndex = -1;
                 ClearCardImage(playerCardDisplay);
                 ClearCardImage(cpuCardDisplay);
-                resultLabel->Text = Tr(L"ui.choose");
+                resultLabel->Text = L"";
                 resultLabel->ForeColor = gold;
-                statusLabel->Text = Tr(L"msg.round.cleared");
+                statusLabel->Text = L"";
                 UpdateInterface();
                 return;
             }
@@ -1107,7 +1107,7 @@ namespace CppCLRWinFormsProject {
             selectedCardIndex = -1;
             ClearCardImage(playerCardDisplay);
             ClearCardImage(cpuCardDisplay);
-            resultLabel->Text = Tr(L"ui.choose");
+            resultLabel->Text = L"";
             resultLabel->ForeColor = gold;
             playerItems[item] = true;
             playerUsedItemThisRound = true;
@@ -1181,7 +1181,7 @@ namespace CppCLRWinFormsProject {
                 selectedCardIndex = -1;
                 ClearCardImage(playerCardDisplay);
                 ClearCardImage(cpuCardDisplay);
-                resultLabel->Text = Tr(L"ui.choose");
+                resultLabel->Text = L"";
                 resultLabel->ForeColor = gold;
                 statusLabel->Text = roundNote;
                 UpdateInterface();
@@ -1262,7 +1262,7 @@ namespace CppCLRWinFormsProject {
             else {
                 if (playerHand->Count == 0 || cpuHand->Count == 0)
                     RedealIfNeeded();
-                statusLabel->Text = roundNote->Length > 0 ? roundNote : Tr(L"msg.round.complete");
+                statusLabel->Text = roundNote;
             }
             roundAwaitingContinue = !gameOver;
             UpdateInterface();

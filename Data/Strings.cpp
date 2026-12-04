@@ -112,12 +112,7 @@ namespace CardDuel
         Add(L"ui.used.tag",     L"[已使用] ", L"[USED] ");
         Add(L"ui.round.marker", L"—— 重新洗牌發牌 ——", L"-- reshuffled and redealt --");
 
-        // ---- Hints / messages (msg.*) ----
-        Add(L"msg.tip.start",      L"提示：道具為消耗品，使用過的卡牌會回到棄牌堆。", L"Tip: items are consumable. Used cards return to the discard pile.");
-        Add(L"msg.card.selected",  L"已選擇卡牌。按下出牌以揭示雙方卡牌。", L"Card selected. Press PLAY CARD to reveal both cards.");
-        Add(L"msg.card.reselect",  L"你可以改選其他卡牌，或按下出牌。", L"You can choose another card or press PLAY CARD.");
-        Add(L"msg.round.cleared",  L"上一回合已清除。可選擇使用道具，再選一張牌。", L"Previous round cleared. Select an item (optional), then choose a card.");
-        Add(L"msg.round.complete", L"回合結束。可選擇使用道具，再出牌。", L"Round complete. Select an item (optional), then play a card.");
+        // ---- Messages (msg.*) ----
         Add(L"msg.hp.full",        L"你的生命值已滿。", L"Your HP is already full.");
         Add(L"msg.magnifier",      L"放大鏡：對手持有 {0}", L"Magnifying Glass: the CPU holds {0}");
         Add(L"msg.crystal",        L"水晶球已啟動：出牌後會移除對手一張未選擇的牌", L"Crystal Ball armed: an unselected CPU card will be removed");
