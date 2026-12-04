@@ -230,17 +230,32 @@ namespace CppCLRWinFormsProject {
             return copy;
         }
 
+        Bitmap^ LoadScaledAsset(String^ relativePath, int width, int height)
+        {
+            Bitmap^ source = LoadAsset(relativePath);
+            if (source == nullptr) return nullptr;
+            Bitmap^ scaled = gcnew Bitmap(width, height);
+            Graphics^ g = Graphics::FromImage(scaled);
+            g->Clear(Color::Transparent);
+            g->InterpolationMode = Drawing2D::InterpolationMode::NearestNeighbor;
+            g->PixelOffsetMode = Drawing2D::PixelOffsetMode::Half;
+            g->DrawImage(source, Rectangle(0, 0, width, height));
+            delete g;
+            delete source;
+            return scaled;
+        }
+
         Bitmap^ CreateCardImage(CardType card)
         {
             String^ path = card == CardType::Rock ? L"Assets\\Cards\\card_rock.png" :
                 (card == CardType::Paper ? L"Assets\\Cards\\card_paper.png" :
                     L"Assets\\Cards\\card_scissors.png");
-            return LoadAsset(path);
+            return LoadScaledAsset(path, 75, 105);
         }
 
         Bitmap^ CreateCardBackImage()
         {
-            return LoadAsset(L"Assets\\Cards\\card_back.png");
+            return LoadScaledAsset(L"Assets\\Cards\\card_back.png", 75, 105);
         }
 
         void ShowCardBackImage(Label^ display)
@@ -248,7 +263,6 @@ namespace CppCLRWinFormsProject {
             if (display->Image != nullptr) { delete display->Image; display->Image = nullptr; }
             display->Text = L"";
             display->Image = CreateCardBackImage();
-            display->SizeMode = PictureBoxSizeMode::Zoom;
             display->ImageAlign = ContentAlignment::MiddleCenter;
             display->BackColor = Color::FromArgb(35, 25, 52);
         }
@@ -257,7 +271,7 @@ namespace CppCLRWinFormsProject {
         {
             int count = cpuHand == nullptr ? 0 : cpuHand->Count;
             if (count == 0) return;
-            Bitmap^ back = LoadAsset(L"Assets\\Cards\\card_back.png");
+            Bitmap^ back = CreateCardBackImage();
             if (back == nullptr) return;
             Graphics^ g = e->Graphics;
             g->InterpolationMode = Drawing2D::InterpolationMode::NearestNeighbor;
@@ -287,7 +301,6 @@ namespace CppCLRWinFormsProject {
             }
             display->Text = L"";
             display->Image = CreateCardImage(card);
-            display->SizeMode = PictureBoxSizeMode::Zoom;
             display->ImageAlign = ContentAlignment::MiddleCenter;
             display->BackColor = Color::FromArgb(42, 26, 28);
         }
@@ -454,7 +467,7 @@ namespace CppCLRWinFormsProject {
                     12 + col * 166, 48 + row * 62, 158, 54, panel2, Color::White);
                 itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 8.0f, FontStyle::Bold);
                 itemButtons[i]->TextAlign = ContentAlignment::MiddleLeft;
-                itemButtons[i]->Image = LoadAsset(L"Assets\\Items\\" + itemAssets[i]);
+                itemButtons[i]->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssets[i], 42, 42);
                 itemButtons[i]->ImageAlign = ContentAlignment::MiddleLeft;
                 itemButtons[i]->TextImageRelation = TextImageRelation::ImageBeforeText;
                 itemButtons[i]->Tag = i;
