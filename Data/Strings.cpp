@@ -5,10 +5,6 @@ using namespace System::Collections::Generic;
 
 namespace CardDuel
 {
-    Language Strings::current = Language::ZhTW;
-    Dictionary<String^, String^>^ Strings::tableZhTW = nullptr;
-    Dictionary<String^, String^>^ Strings::tableEn = nullptr;
-
     void Strings::SetLanguage(Language lang) { current = lang; }
     Language Strings::GetLanguage() { return current; }
 
@@ -87,6 +83,52 @@ namespace CardDuel
         Add(L"ui.item.used",    L"道具箱／本回合已使用", L"Item Box / Used This Round");
         Add(L"ui.select.difficulty", L"選擇電腦難度", L"Select CPU Difficulty");
         Add(L"ui.hand.select",  L"你的手牌／選擇一張牌", L"Your Hand / Select One Card");
+
+        Add(L"ui.round",        L"第 {0:00} 回合", L"ROUND {0:00}");
+        Add(L"ui.hp.player",    L"玩家生命值：{0} / 3", L"PLAYER HP: {0} / 3");
+        Add(L"ui.hp.cpu",       L"CPU 生命值：{0} / 3", L"CPU HP: {0} / 3");
+        Add(L"ui.choose",       L"請從手牌選擇一張牌", L"Choose a card from your hand");
+        Add(L"ui.tie",          L"平手", L"IT'S A TIE");
+        Add(L"ui.round.win",    L"你贏了這回合 ／ CPU -{0} HP", L"YOU WIN  /  CPU -{0} HP");
+        Add(L"ui.round.lose",   L"CPU 贏了這回合 ／ 你 -{0} HP", L"CPU WINS  /  YOU -{0} HP");
+        Add(L"ui.victory",      L"勝利", L"VICTORY");
+        Add(L"ui.defeat",       L"失敗", L"DEFEAT");
+        Add(L"ui.victory.detail", L"你擊敗了 CPU 對手。", L"You defeated the CPU opponent.");
+        Add(L"ui.defeat.detail",  L"你的生命值已歸零，CPU 贏得了這場對決。", L"Your HP has reached zero. The CPU wins this duel.");
+        Add(L"ui.victory.line", L"勝利：你擊敗了 CPU", L"VICTORY - YOU DEFEATED THE CPU");
+        Add(L"ui.defeat.line",  L"失敗：CPU 獲勝", L"DEFEAT - THE CPU WINS");
+        Add(L"ui.play.again",   L"再玩一次", L"Play Again");
+        Add(L"ui.opponent.hand", L"對手手牌", L"OPPONENT HAND");
+        Add(L"ui.used.cards",   L"已使用卡牌", L"USED CARDS");
+        Add(L"ui.item.title",   L"道具箱：請選擇一個道具", L"ITEM BOX / SELECT AN ITEM");
+        Add(L"ui.close",        L"關閉", L"Close");
+        Add(L"ui.initial.title", L"初始卡牌組成", L"INITIAL CARD COMPOSITION");
+        Add(L"ui.initial.combined", L"合計初始卡牌", L"COMBINED INITIAL DECK");
+        Add(L"ui.settings.difficulty", L"新遊戲難度", L"NEW GAME DIFFICULTY");
+        Add(L"ui.settings.hint", L"難度會在開始新遊戲時生效。", L"Difficulty takes effect when starting a new game.");
+        Add(L"ui.home.desc",    L"以經典猜拳為基礎的策略卡牌對戰。", L"A strategic card battle based on the classic game.");
+        Add(L"ui.home.footer",  L"按下「開始遊戲」選擇難度並展開對決。", L"Press START GAME to choose difficulty and begin your duel.");
+        Add(L"ui.cards.none",   L"尚未使用任何卡牌。", L"No cards have been used yet.");
+        Add(L"ui.used.tag",     L"[已使用] ", L"[USED] ");
+        Add(L"ui.round.marker", L"—— 重新洗牌發牌 ——", L"-- reshuffled and redealt --");
+
+        // ---- Hints / messages (msg.*) ----
+        Add(L"msg.tip.start",      L"提示：道具為消耗品，使用過的卡牌會回到棄牌堆。", L"Tip: items are consumable. Used cards return to the discard pile.");
+        Add(L"msg.card.selected",  L"已選擇卡牌。按下出牌以揭示雙方卡牌。", L"Card selected. Press PLAY CARD to reveal both cards.");
+        Add(L"msg.card.reselect",  L"你可以改選其他卡牌，或按下出牌。", L"You can choose another card or press PLAY CARD.");
+        Add(L"msg.round.cleared",  L"上一回合已清除。可選擇使用道具，再選一張牌。", L"Previous round cleared. Select an item (optional), then choose a card.");
+        Add(L"msg.round.complete", L"回合結束。可選擇使用道具，再出牌。", L"Round complete. Select an item (optional), then play a card.");
+        Add(L"msg.hp.full",        L"你的生命值已滿。", L"Your HP is already full.");
+        Add(L"msg.magnifier",      L"放大鏡：對手持有 {0}", L"Magnifying Glass: the CPU holds {0}");
+        Add(L"msg.crystal",        L"水晶球已啟動：出牌後會移除對手一張未選擇的牌", L"Crystal Ball armed: an unselected CPU card will be removed");
+        Add(L"msg.crystal.removed", L"水晶球移除了 CPU 一張未選擇的牌", L"Crystal Ball removed one unselected CPU card");
+        Add(L"msg.cutter",         L"裁牌刀移除了 CPU 的一張手牌", L"Card Cutter removed one card from the CPU's hand");
+        Add(L"msg.dagger",         L"詛咒匕首已裝備：本回合獲勝時額外 +1 傷害", L"Cursed Dagger armed: +1 damage if you win this round");
+        Add(L"msg.shield",         L"護盾已啟動：抵擋下一次受到的傷害", L"Shield active: the next damage you take is blocked");
+        Add(L"msg.potion",         L"生命藥水恢復了 1 點 HP", L"Health Potion restored 1 HP");
+        Add(L"msg.transformer",    L"變形器：{0} 變成了 {1}", L"Transformer changed {0} into {1}");
+        Add(L"msg.exchanger",      L"交換器：隨機與對手交換了一張牌", L"Exchanger swapped one random card with the CPU");
+        Add(L"msg.cpu.used",       L"CPU 使用了道具：{0}", L"CPU used: {0}");
 
         // ---- Battle log / results (use Strings::Format) ----
         Add(L"log.damage",      L"{0} 損失 {1} 點 HP", L"{0} loses {1} HP");
