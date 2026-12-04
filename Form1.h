@@ -313,7 +313,7 @@ namespace CppCLRWinFormsProject {
             float start = -spread * (count - 1) / 2.0f;
             for (int i = 0; i < count; ++i) {
                 float angle = start + spread * i;
-                GraphicsState^ state = g->Save();
+                Drawing2D::GraphicsState^ state = g->Save();
                 float x = cpuHandFanPanel->Width / 2.0f + (i - (count - 1) / 2.0f) * 31.0f;
                 float y = 75.0f - Math::Abs(angle) * 0.42f;
                 g->TranslateTransform(x, y);
@@ -907,15 +907,19 @@ namespace CppCLRWinFormsProject {
             for (int i = 0; i < handButtons->Length; ++i) {
                 if (i < playerHand->Count && !gameOver) {
                     CardType c = playerHand[i];
-                    handButtons[i]->Text = CardSymbol(c) + L"\r\n" + CardName(c);
+                    handButtons[i]->Text = L"";
+                    handButtons[i]->Image = CreateCardImage(c);
+                    handButtons[i]->ImageAlign = ContentAlignment::MiddleCenter;
                     handButtons[i]->BackColor = CardColor(c);
                     handButtons[i]->ForeColor = Color::FromArgb(25, 27, 34);
+                    handButtons[i]->AccessibleName = CardName(c);
                     handButtons[i]->Enabled = !roundAwaitingContinue;
                     // Temporarily remove the selected card from the hand area.
                     handButtons[i]->Visible = (i != selectedCardIndex);
                 }
                 else {
-                    handButtons[i]->Text = L"-";
+                    handButtons[i]->Text = L"";
+                    handButtons[i]->Image = nullptr;
                     handButtons[i]->BackColor = panel2;
                     handButtons[i]->Enabled = false;
                     handButtons[i]->Visible = false;
