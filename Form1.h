@@ -405,7 +405,7 @@ namespace CppCLRWinFormsProject {
             cpuHpLabel = MakeLabel(L"", 510, 72, 190, 28, 14, Color::FromArgb(241, 115, 126), true);
             cpuHpLabel->BackColor = panel;
 
-            cpuCardDisplay = MakeLabel(L"", 297, 118, 150, 105, 12, Color::White, true);
+            cpuCardDisplay = MakeLabel(L"", 334, 118, 75, 105, 12, Color::White, true);
             cpuCardDisplay->BackColor = panel;
             cpuCardDisplay->BorderStyle = BorderStyle::None;
             cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
@@ -420,7 +420,7 @@ namespace CppCLRWinFormsProject {
             statusLabel->BackColor = panel;
             statusLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            playerCardDisplay = MakeLabel(L"", 297, 284, 150, 105, 12, Color::White, true);
+            playerCardDisplay = MakeLabel(L"", 334, 284, 75, 105, 12, Color::White, true);
             playerCardDisplay->BackColor = panel;
             playerCardDisplay->BorderStyle = BorderStyle::None;
             playerCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
