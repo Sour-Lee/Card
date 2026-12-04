@@ -1036,28 +1036,28 @@ namespace CppCLRWinFormsProject {
         void BuildDifficultyScreen()
         {
             difficultyPanel = gcnew Panel();
-            difficultyPanel->Size = Drawing::Size(520, 300);
-            difficultyPanel->Location = Point(
-                (this->ClientSize.Width - difficultyPanel->Width) / 2,
-                (this->ClientSize.Height - difficultyPanel->Height) / 2);
-            difficultyPanel->BackColor = panel;
-            difficultyPanel->BorderStyle = BorderStyle::FixedSingle;
+            difficultyPanel->Dock = DockStyle::Fill;     // 全螢幕，蓋住後面的戰鬥畫面
+            difficultyPanel->BackColor = bg;
 
-            Label^ title = MakeLabel(L"", 30, 30, 460, 42, 22, gold, true);
+            // 內容置中用的偏移量（原本框是 520x300）
+            int ox = (this->ClientSize.Width - 520) / 2;
+            int oy = (this->ClientSize.Height - 300) / 2;
+
+            Label^ title = MakeLabel(L"", ox + 30, oy + 30, 460, 42, 22, gold, true);
             RegisterLocalizedKey(title, L"ui.select.difficulty");
             title->TextAlign = ContentAlignment::MiddleCenter;
 
             startDifficultyBox = gcnew ComboBox();
             startDifficultyBox->DropDownStyle = ComboBoxStyle::DropDownList;
             startDifficultyBox->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Regular);
-            startDifficultyBox->Location = Point(140, 105);
+            startDifficultyBox->Location = Point(ox + 140, oy + 105);
             startDifficultyBox->Size = Drawing::Size(240, 38);
             startDifficultyBox->BackColor = panel2;
             startDifficultyBox->ForeColor = Color::White;
             startDifficultyBox->FlatStyle = FlatStyle::Flat;
             FillDifficultyItems(startDifficultyBox);
 
-            Button^ confirm = MakeButton(L"", 160, 190, 200, 48, gold, Color::FromArgb(28, 28, 32));
+            Button^ confirm = MakeButton(L"", ox + 160, oy + 190, 200, 48, gold, Color::FromArgb(28, 28, 32));
             RegisterLocalizedKey(confirm, L"ui.confirm");
             confirm->Click += gcnew EventHandler(this, &Form1::OnDifficultyConfirmed);
 
