@@ -83,6 +83,7 @@ namespace CppCLRWinFormsProject {
         array<Label^>^ initialCpuCountLabels;
         Label^ playerCardDisplay;
         Label^ cpuCardDisplay;
+        Panel^ cpuHandFanPanel;
         Label^ resultLabel;
         Label^ statusLabel;
         TextBox^ battleLog;
@@ -270,6 +271,63 @@ namespace CppCLRWinFormsProject {
             return image;
         }
 
+        Bitmap^ CreateCardBackImage()
+        {
+            Bitmap^ image = gcnew Bitmap(150, 105);
+            Graphics^ g = Graphics::FromImage(image);
+            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+            g->Clear(Color::FromArgb(35, 25, 52));
+            Rectangle frame(5, 5, 140, 95);
+            g->FillRectangle(gcnew SolidBrush(Color::FromArgb(35, 25, 52)), frame);
+            g->DrawRectangle(gcnew Pen(Color::FromArgb(224, 181, 99), 4.0f), frame);
+            g->DrawRectangle(gcnew Pen(Color::FromArgb(120, 85, 164), 2.0f), 12, 12, 126, 81);
+            g->DrawEllipse(gcnew Pen(Color::FromArgb(235, 202, 125), 3.0f), 55, 28, 40, 40);
+            g->DrawEllipse(gcnew Pen(Color::FromArgb(135, 105, 190), 2.0f), 63, 36, 24, 24);
+            array<Point>^ star = gcnew array<Point>{ Point(75, 18), Point(81, 39), Point(102, 48), Point(81, 57), Point(75, 78), Point(69, 57), Point(48, 48), Point(69, 39) };
+            g->DrawPolygon(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), star);
+            g->DrawLine(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), 25, 22, 40, 37);
+            g->DrawLine(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), 125, 22, 110, 37);
+            g->DrawLine(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), 25, 82, 40, 67);
+            g->DrawLine(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), 125, 82, 110, 67);
+            delete g;
+            return image;
+        }
+
+        void ShowCardBackImage(Label^ display)
+        {
+            if (display->Image != nullptr) { delete display->Image; display->Image = nullptr; }
+            display->Text = L"";
+            display->Image = CreateCardBackImage();
+            display->ImageAlign = ContentAlignment::MiddleCenter;
+            display->BackColor = Color::FromArgb(35, 25, 52);
+        }
+
+        void DrawCpuHandFan(Object^ sender, PaintEventArgs^ e)
+        {
+            Graphics^ g = e->Graphics;
+            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+            int count = cpuHand == nullptr ? 0 : cpuHand->Count;
+            if (count == 0) return;
+            int cardW = 42, cardH = 62;
+            float spread = Math::Min(54.0f, 300.0f / Math::Max(1, count - 1));
+            float start = -spread * (count - 1) / 2.0f;
+            for (int i = 0; i < count; ++i) {
+                float angle = start + spread * i;
+                GraphicsState^ state = g->Save();
+                float x = cpuHandFanPanel->Width / 2.0f + (i - (count - 1) / 2.0f) * 31.0f;
+                float y = 75.0f - Math::Abs(angle) * 0.42f;
+                g->TranslateTransform(x, y);
+                g->RotateTransform(angle);
+                Rectangle card(-cardW / 2, -cardH / 2, cardW, cardH);
+                g->FillRectangle(gcnew SolidBrush(Color::FromArgb(35, 25, 52)), card);
+                g->DrawRectangle(gcnew Pen(Color::FromArgb(224, 181, 99), 2.0f), card);
+                g->DrawRectangle(gcnew Pen(Color::FromArgb(135, 105, 190), 1.0f), -cardW / 2 + 4, -cardH / 2 + 4, cardW - 8, cardH - 8);
+                g->DrawEllipse(gcnew Pen(Color::FromArgb(235, 202, 125), 1.5f), -7, -7, 14, 14);
+                g->Restore(state);
+                delete state;
+            }
+        }
+
         void ShowCardImage(Label^ display, CardType card)
         {
             if (display->Image != nullptr) {
@@ -387,14 +445,15 @@ namespace CppCLRWinFormsProject {
             Panel^ portraitPanel = MakePanel(744, 18, 354, 164);
             portraitPanel->BackColor = Color::FromArgb(44, 31, 37);
             this->Controls->Add(portraitPanel);
-            Label^ portraitCaption = MakeLabel(L"OPPONENT PORTRAIT", 758, 28, 326, 18, 9, gold, true);
+            Label^ portraitCaption = MakeLabel(L"OPPONENT HAND", 758, 28, 326, 18, 9, gold, true);
             portraitCaption->TextAlign = ContentAlignment::MiddleCenter;
-            Label^ portraitPlaceholder = MakeLabel(L"CPU", 824, 57, 194, 88, 32, Color::FromArgb(205, 180, 160), true);
-            portraitPlaceholder->TextAlign = ContentAlignment::MiddleCenter;
-            portraitPlaceholder->BackColor = Color::FromArgb(57, 39, 45);
-            portraitPlaceholder->BorderStyle = BorderStyle::FixedSingle;
+            cpuHandFanPanel = gcnew Panel();
+            cpuHandFanPanel->Location = Point(758, 52);
+            cpuHandFanPanel->Size = Drawing::Size(326, 118);
+            cpuHandFanPanel->BackColor = Color::FromArgb(44, 31, 37);
+            cpuHandFanPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawCpuHandFan);
             this->Controls->Add(portraitCaption);
-            this->Controls->Add(portraitPlaceholder);
+            this->Controls->Add(cpuHandFanPanel);
 
             Panel^ logPanel = MakePanel(744, 194, 354, 205);
             this->Controls->Add(logPanel);
@@ -508,8 +567,7 @@ namespace CppCLRWinFormsProject {
                 initialCompositionPanel->Controls->Add(initialCpuCardDisplays[i]);
 
                 initialCpuCountLabels[i] = MakeLabel(L"", x, 225, 130, 24, 11, Color::White, true);
-                initialCpuCountLabels[i]->TextAlign = ContentAlignment::MiddleCenter;
-                initialCompositionPanel->Controls->Add(initialCpuCountLabels[i]);
+                initialCpuCountLabels[i]->Visible = false;
 
                 initialPlayerCardDisplays[i] = MakeLabel(L"", x, 298, 150, 105, 10, Color::White, true);
                 initialPlayerCardDisplays[i]->BorderStyle = BorderStyle::FixedSingle;
@@ -537,9 +595,7 @@ namespace CppCLRWinFormsProject {
             };
             for (int i = 0; i < 3; ++i) {
                 ShowCardImage(initialCpuCardDisplays[i], order[i]);
-                int cardType = static_cast<int>(order[i]);
-                initialCpuCountLabels[i]->Text = String::Format(L"TOTAL: {0}",
-                    cpuInitialCounts[cardType] + playerInitialCounts[cardType]);
+                initialCpuCountLabels[i]->Text = L"";
             }
             initialCompositionPanel->Visible = true;
             initialCompositionPanel->BringToFront();
@@ -846,6 +902,7 @@ namespace CppCLRWinFormsProject {
             roundLabel->Text = String::Format(L"ROUND {0:00}", roundNumber);
             playerHandCountLabel->Text = String::Format(L"{0} cards in hand", playerHand->Count);
             cpuHandCountLabel->Text = String::Format(L"{0} cards in hand", cpuHand->Count);
+            if (cpuHandFanPanel != nullptr) cpuHandFanPanel->Invalidate();
 
             for (int i = 0; i < handButtons->Length; ++i) {
                 if (i < playerHand->Count && !gameOver) {
@@ -896,8 +953,8 @@ namespace CppCLRWinFormsProject {
             if (index < 0 || index >= playerHand->Count) return;
             selectedCardIndex = index;
             CardType selected = playerHand[index];
-            ShowCardImage(playerCardDisplay, selected);
-            resultLabel->Text = L"Selected " + CardName(selected) + L". Press PLAY CARD to confirm.";
+            ShowCardBackImage(playerCardDisplay);
+            resultLabel->Text = L"Card selected. Press PLAY CARD to reveal both cards.";
             resultLabel->ForeColor = gold;
             statusLabel->Text = L"Card selected. You can choose another card or press PLAY CARD.";
             UpdateInterface();
