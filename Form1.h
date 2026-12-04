@@ -17,6 +17,7 @@ namespace CppCLRWinFormsProject {
     public:
         Form1()
         {
+            localizedControls = gcnew Dictionary<Control^, array<String^>^>();
             rng = gcnew Random();
             bg = Color::FromArgb(24, 17, 22); panel = Color::FromArgb(48, 29, 31);
             panel2 = Color::FromArgb(67, 39, 39); gold = Color::FromArgb(226, 177, 112);
@@ -60,6 +61,7 @@ namespace CppCLRWinFormsProject {
         bool playerUsedItemThisRound;
         bool cpuUsedItemThisRound;
         bool crystalBallActive;
+        bool traditionalChinese;
         CardType lastPlayerCard;
         CardType lastCpuCard;
         bool hasLastPlayerCard;
@@ -103,7 +105,12 @@ namespace CppCLRWinFormsProject {
         Label^ resultTitleLabel;
         Label^ resultDetailLabel;
         ComboBox^ homeDifficultyBox;
+        ComboBox^ homeLanguageBox;
         ComboBox^ settingsDifficultyBox;
+        ComboBox^ settingsLanguageBox;
+        ComboBox^ startDifficultyBox;
+        Panel^ difficultyPanel;
+        Dictionary<Control^, array<String^>^>^ localizedControls;
 
         void InitializeGame()
         {
@@ -272,19 +279,19 @@ namespace CppCLRWinFormsProject {
         {
             int count = cpuHand == nullptr ? 0 : cpuHand->Count;
             if (count == 0) return;
-            Bitmap^ back = CreateCardBackImage();
+            Bitmap^ back = LoadScaledAsset(L"Assets\\Cards\\card_back.png", 56, 82);
             if (back == nullptr) return;
             Graphics^ g = e->Graphics;
             g->InterpolationMode = Drawing2D::InterpolationMode::NearestNeighbor;
             g->PixelOffsetMode = Drawing2D::PixelOffsetMode::Half;
-            int cardW = 42, cardH = 62;
-            float maxAngle = Math::Min(42.0f, 18.0f * Math::Max(0, count - 1));
+            int cardW = 56, cardH = 82;
+            float maxAngle = Math::Min(30.0f, 10.0f * Math::Max(0, count - 1));
             for (int i = 0; i < count; ++i) {
                 float angle = count == 1
                     ? 0.0f
                     : -maxAngle + (2.0f * maxAngle * i / (count - 1));
-                float offset = (i - (count - 1) / 2.0f) * 31.0f;
-                float y = 75.0f - Math::Abs(angle) * 0.22f;
+                float offset = (i - (count - 1) / 2.0f) * 50.0f;
+                float y = 64.0f + Math::Abs(angle) * 0.2f;
                 Drawing2D::GraphicsState^ state = g->Save();
                 float x = cpuHandFanPanel->Width / 2.0f + offset;
                 g->TranslateTransform(x, y);
@@ -320,6 +327,53 @@ namespace CppCLRWinFormsProject {
             display->Visible = false;
         }
 
+        String^ TextForLanguage(String^ english, String^ chinese)
+        {
+            return traditionalChinese ? chinese : english;
+        }
+
+        void RegisterLocalized(Control^ control, String^ english, String^ chinese)
+        {
+            localizedControls[control] = gcnew array<String^>{ english, chinese };
+            control->Text = TextForLanguage(english, chinese);
+        }
+
+        void ApplyLanguage()
+        {
+            for each (KeyValuePair<Control^, array<String^>^> entry in localizedControls)
+                entry.Key->Text = TextForLanguage(entry.Value[0], entry.Value[1]);
+
+            this->Text = TextForLanguage(
+                L"Rock-Paper-Scissors: Card Duel", L"剪刀石頭布：卡牌對決");
+            if (homeDifficultyBox != nullptr) {
+                homeDifficultyBox->Items[0] = TextForLanguage(L"Easy", L"簡單");
+                homeDifficultyBox->Items[1] = TextForLanguage(L"Normal", L"普通");
+                homeDifficultyBox->Items[2] = TextForLanguage(L"Hard", L"困難");
+            }
+            if (settingsDifficultyBox != nullptr) {
+                settingsDifficultyBox->Items[0] = TextForLanguage(L"Easy", L"簡單");
+                settingsDifficultyBox->Items[1] = TextForLanguage(L"Normal", L"普通");
+                settingsDifficultyBox->Items[2] = TextForLanguage(L"Hard", L"困難");
+            }
+            itemNames = traditionalChinese
+                ? gcnew array<String^>{ L"放大鏡", L"水晶球", L"切牌器", L"詛咒匕首", L"護盾", L"生命藥水", L"變換器", L"交換器" }
+                : gcnew array<String^>{ L"Magnifying Glass", L"Crystal Ball", L"Card Cutter", L"Cursed Dagger", L"Shield", L"Health Potion", L"Transformer", L"Exchanger" };
+            itemDescriptions = traditionalChinese
+                ? gcnew array<String^>{ L"查看對手手牌中的一張隨機卡牌。", L"本回合移除對手一張未選擇的卡牌。", L"移除對手一張隨機卡牌。", L"下回合獲勝時額外造成 1 點傷害。", L"抵擋下一次受到的傷害。", L"恢復 1 點生命值（最多 3 點）。", L"改變手牌中的一張隨機卡牌。", L"與對手交換一張隨機卡牌。" }
+                : gcnew array<String^>{ L"Reveal one random card in the opponent's hand.", L"Remove one unselected card from the opponent's hand this round.", L"Remove one random card from the opponent's hand.", L"Deal +1 damage if your next round is a win.", L"Block the next damage you receive.", L"Restore 1 HP (maximum 3).", L"Change one random card in your hand.", L"Exchange one random card with the opponent." };
+            if (itemButtons != nullptr && itemToolTip != nullptr)
+                for (int i = 0; i < itemButtons->Length; ++i)
+                    itemToolTip->SetToolTip(itemButtons[i], itemNames[i] + L"\r\n" + itemDescriptions[i]);
+            UpdateInterface();
+        }
+
+        void OnLanguageChanged(Object^ sender, EventArgs^ e)
+        {
+            if (settingsLanguageBox == nullptr || settingsLanguageBox->SelectedIndex < 0) return;
+            traditionalChinese = settingsLanguageBox->SelectedIndex == 1;
+            ApplyLanguage();
+        }
+
         int CompareCards(CardType a, CardType b)
         {
             if (a == b) return 0;
@@ -334,55 +388,63 @@ namespace CppCLRWinFormsProject {
             this->SuspendLayout();
             this->Text = L"Rock-Paper-Scissors: Card Duel";
             this->StartPosition = FormStartPosition::CenterScreen;
-            this->ClientSize = Drawing::Size(1120, 820);
-            this->MinimumSize = Drawing::Size(1080, 850);
+            this->ClientSize = Drawing::Size(1120, 735);
+            this->MinimumSize = this->Size;
             this->BackColor = bg;
             this->ForeColor = Color::White;
             this->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Regular);
 
+            Color portraitColor = Color::FromArgb(43, 27, 31);
+
             settingsButton = MakeButton(L"SETTINGS", 22, 18, 112, 34, panel2, Color::White);
+            RegisterLocalized(settingsButton, L"SETTINGS", L"設定");
             settingsButton->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
             this->Controls->Add(settingsButton);
 
-            // LEFT: duel arena. CPU card is above the player card.
-            Panel^ arena = MakePanel(22, 92, 700, 400);
+            // ===== LEFT: arena (22,62)-(722,482) =====
+            Panel^ arena = MakePanel(22, 62, 700, 420);
             this->Controls->Add(arena);
 
-            cpuHpLabel = MakeLabel(L"CPU HP: 3 / 3", 500, 96, 190, 28, 14, Color::FromArgb(241, 115, 126), true);
-            cpuHpLabel->BackColor = panel;
-            roundLabel = MakeLabel(L"ROUND 01", 285, 96, 170, 28, 13, gold, true);
+            roundLabel = MakeLabel(L"ROUND 01", 287, 72, 170, 28, 13, gold, true);
             roundLabel->BackColor = panel;
             roundLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            cpuCardDisplay = MakeLabel(L"", 295, 155, 150, 105, 38, Color::White, true);
+            cpuHpLabel = MakeLabel(L"CPU HP: 3 / 3", 510, 72, 190, 28, 14, Color::FromArgb(241, 115, 126), true);
+            cpuHpLabel->BackColor = panel;
+
+            cpuCardDisplay = MakeLabel(L"", 297, 118, 150, 105, 38, Color::White, true);
             cpuCardDisplay->BackColor = panel;
             cpuCardDisplay->BorderStyle = BorderStyle::None;
             cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
             cpuCardDisplay->Visible = false;
 
-            playerCardDisplay = MakeLabel(L"", 295, 333, 150, 105, 38, Color::White, true);
+            resultLabel = MakeLabel(L"Choose a card from your hand", 112, 236, 520, 32, 12, gold, true);
+            resultLabel->BackColor = panel;
+            resultLabel->TextAlign = ContentAlignment::MiddleCenter;
+
+            playerCardDisplay = MakeLabel(L"", 297, 282, 150, 105, 38, Color::White, true);
             playerCardDisplay->BackColor = panel;
             playerCardDisplay->BorderStyle = BorderStyle::None;
             playerCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
             playerCardDisplay->Visible = false;
 
-            playerHpLabel = MakeLabel(L"PLAYER HP: 3 / 3", 42, 444, 230, 26, 14, Color::FromArgb(128, 218, 160), true);
+            playerHpLabel = MakeLabel(L"PLAYER HP: 3 / 3", 42, 436, 230, 26, 14, Color::FromArgb(128, 218, 160), true);
             playerHpLabel->BackColor = panel;
 
-            resultLabel = MakeLabel(L"Choose a card from your hand", 160, 487, 420, 26, 12, gold, true);
-            resultLabel->TextAlign = ContentAlignment::MiddleCenter;
-
-            this->Controls->Add(cpuHpLabel);
             this->Controls->Add(roundLabel);
+            this->Controls->Add(cpuHpLabel);
             this->Controls->Add(cpuCardDisplay);
+            this->Controls->Add(resultLabel);
             this->Controls->Add(playerCardDisplay);
             this->Controls->Add(playerHpLabel);
 
-            Label^ handTitle = MakeLabel(L"YOUR HAND  /  SELECT ONE CARD", 28, 523, 450, 22, 10, muted, true);
+            // ===== LEFT: hand (y 498-636) =====
+            Label^ handTitle = MakeLabel(L"YOUR HAND  /  SELECT ONE CARD", 28, 498, 450, 22, 10, muted, true);
+            RegisterLocalized(handTitle, L"YOUR HAND  /  SELECT ONE CARD", L"你的手牌／選擇一張卡牌");
             this->Controls->Add(handTitle);
             handButtons = gcnew array<Button^>(5);
             for (int i = 0; i < 5; ++i) {
-                handButtons[i] = MakeButton(L"", 28 + i * 135, 551, 122, 112, panel2, Color::White);
+                handButtons[i] = MakeButton(L"", 28 + i * 135, 524, 122, 112, panel2, Color::White);
                 handButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI Symbol", 14, FontStyle::Bold);
                 handButtons[i]->TextAlign = ContentAlignment::MiddleCenter;
                 handButtons[i]->Tag = i;
@@ -390,33 +452,48 @@ namespace CppCLRWinFormsProject {
                 this->Controls->Add(handButtons[i]);
             }
 
-            playCardButton = MakeButton(L"PLAY CARD", 205, 681, 330, 54, gold, Color::FromArgb(28, 28, 32));
+            playCardButton = MakeButton(L"PLAY CARD", 205, 652, 330, 54, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalized(playCardButton, L"PLAY CARD", L"出牌");
             playCardButton->Font = gcnew Drawing::Font(L"Segoe UI", 13, FontStyle::Bold);
             playCardButton->Enabled = false;
             playCardButton->Click += gcnew EventHandler(this, &Form1::OnPlayCardClick);
             this->Controls->Add(playCardButton);
 
-            statusLabel = MakeLabel(L"Tip: use one item each round. Hover over an item to read its effect.", 28, 755, 680, 24, 8.5f, muted, false);
+            playAgainButton = MakeButton(L"PLAY AGAIN", 28, 652, 165, 54, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalized(playAgainButton, L"PLAY AGAIN", L"再玩一次");
+            playAgainButton->Visible = false;
+            playAgainButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
+            this->Controls->Add(playAgainButton);
 
-            // RIGHT: reserved opponent portrait, battle log, and item cards.
-            Panel^ portraitPanel = MakePanel(744, 18, 354, 164);
-            portraitPanel->BackColor = Color::FromArgb(43, 27, 31);
+            statusLabel = MakeLabel(L"", 0, 0, 0, 0, 9, muted, false);
+
+            // ===== RIGHT: opponent hand (744,62)-(1098,232) =====
+            Panel^ portraitPanel = MakePanel(744, 62, 354, 170);
+            portraitPanel->BackColor = portraitColor;
             this->Controls->Add(portraitPanel);
-            Label^ portraitCaption = MakeLabel(L"OPPONENT HAND", 758, 28, 326, 18, 9, gold, true);
+
+            Label^ portraitCaption = MakeLabel(L"OPPONENT HAND", 758, 70, 326, 18, 9, gold, true);
+            RegisterLocalized(portraitCaption, L"OPPONENT HAND", L"對手手牌");
+            portraitCaption->BackColor = portraitColor;
             portraitCaption->TextAlign = ContentAlignment::MiddleCenter;
-            cpuHandFanPanel = gcnew Panel();
-            cpuHandFanPanel->Location = Point(234, -27);
-            cpuHandFanPanel->Size = Drawing::Size(326, 118);
-            cpuHandFanPanel->BackColor = Color::Transparent;
-            cpuHandFanPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawCpuHandFan);
             this->Controls->Add(portraitCaption);
+
+            cpuHandFanPanel = gcnew Panel();
+            cpuHandFanPanel->Location = Point(758, 94);
+            cpuHandFanPanel->Size = Drawing::Size(326, 132);
+            cpuHandFanPanel->BackColor = portraitColor;
+            cpuHandFanPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawCpuHandFan);
             this->Controls->Add(cpuHandFanPanel);
 
-            Panel^ logPanel = MakePanel(744, 194, 354, 205);
+            // ===== RIGHT: used cards (744,244)-(1098,620) =====
+            Panel^ logPanel = MakePanel(744, 244, 354, 376);
             this->Controls->Add(logPanel);
-            Label^ logTitle = MakeLabel(L"USED CARDS", 752, 203, 338, 22, 10, gold, true);
+            Label^ logTitle = MakeLabel(L"USED CARDS", 752, 252, 338, 22, 10, gold, true);
+            RegisterLocalized(logTitle, L"USED CARDS", L"已使用卡牌");
+            logTitle->BackColor = panel;
             logTitle->TextAlign = ContentAlignment::MiddleCenter;
             this->Controls->Add(logTitle);
+
             battleLog = gcnew TextBox();
             battleLog->Multiline = true;
             battleLog->ReadOnly = true;
@@ -425,19 +502,23 @@ namespace CppCLRWinFormsProject {
             battleLog->BackColor = Color::FromArgb(35, 24, 27);
             battleLog->ForeColor = Color::FromArgb(226, 205, 179);
             battleLog->Font = gcnew Drawing::Font(L"Consolas", 10, FontStyle::Bold);
-            battleLog->Location = Point(758, 231);
-            battleLog->Size = Drawing::Size(326, 155);
+            battleLog->Location = Point(758, 280);
+            battleLog->Size = Drawing::Size(326, 328);
             battleLog->TabStop = false;
             this->Controls->Add(battleLog);
 
-            itemBoxButton = MakeButton(L"OPEN ITEM BOX", 752, 445, 338, 58, gold, Color::FromArgb(28, 28, 32));
+            // ===== RIGHT: item box button, aligned with PLAY CARD row =====
+            itemBoxButton = MakeButton(L"OPEN ITEM BOX", 744, 652, 354, 54, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalized(itemBoxButton, L"OPEN ITEM BOX", L"開啟道具箱");
             itemBoxButton->Font = gcnew Drawing::Font(L"Segoe UI", 12, FontStyle::Bold);
             itemBoxButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
             this->Controls->Add(itemBoxButton);
 
-            itemBoxPanel = MakePanel(744, 413, 354, 360);
+            // Item box popup covers only the used-cards area, never the button.
+            itemBoxPanel = MakePanel(744, 244, 354, 332);
             itemBoxPanel->Visible = false;
-            Label^ itemTitle = MakeLabel(L"ITEM BOX / SELECT AN ITEM", 12, 10, 330, 28, 11, gold, true);
+            Label^ itemTitle = MakeLabel(L"ITEM BOX / SELECT AN ITEM", 12, 8, 330, 28, 11, gold, true);
+            RegisterLocalized(itemTitle, L"ITEM BOX / SELECT AN ITEM", L"道具箱／選擇道具");
             itemTitle->TextAlign = ContentAlignment::MiddleCenter;
             itemBoxPanel->Controls->Add(itemTitle);
 
@@ -448,45 +529,40 @@ namespace CppCLRWinFormsProject {
             itemToolTip->AutoPopDelay = 12000;
             array<String^>^ itemAssets = gcnew array<String^>{
                 L"item_magnifying_glass.png", L"item_crystal_ball.png",
-                L"item_card_cutter.png", L"item_cursed_dagger.png",
-                L"item_shield.png", L"item_health_potion.png",
-                L"item_transformer.png", L"item_exchanger.png"
+                    L"item_card_cutter.png", L"item_cursed_dagger.png",
+                    L"item_shield.png", L"item_health_potion.png",
+                    L"item_transformer.png", L"item_exchanger.png"
             };
             for (int i = 0; i < 8; ++i) {
                 int col = i % 2;
                 int row = i / 2;
                 itemButtons[i] = MakeButton(itemNames[i],
-                    12 + col * 166, 48 + row * 62, 158, 54, panel2, Color::White);
+                    12 + col * 166, 44 + row * 60, 158, 52, panel2, Color::White);
                 itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 8.0f, FontStyle::Bold);
                 itemButtons[i]->TextAlign = ContentAlignment::MiddleLeft;
-                itemButtons[i]->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssets[i], 42, 42);
+                itemButtons[i]->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssets[i], 40, 40);
                 itemButtons[i]->ImageAlign = ContentAlignment::MiddleLeft;
                 itemButtons[i]->TextImageRelation = TextImageRelation::ImageBeforeText;
                 itemButtons[i]->Tag = i;
                 itemButtons[i]->Click += gcnew EventHandler(this, &Form1::OnItemClick);
                 itemButtons[i]->FlatAppearance->BorderColor = Color::FromArgb(132, 78, 65);
-                itemToolTip->SetToolTip(itemButtons[i], itemNames[i] + L"\\r\\n" + itemDescriptions[i]);
+                itemToolTip->SetToolTip(itemButtons[i], itemNames[i] + L"\r\n" + itemDescriptions[i]);
                 itemBoxPanel->Controls->Add(itemButtons[i]);
             }
 
-            itemBoxCloseButton = MakeButton(L"CLOSE", 102, 302, 150, 42, panel2, Color::White);
+            itemBoxCloseButton = MakeButton(L"CLOSE", 102, 284, 150, 36, panel2, Color::White);
+            RegisterLocalized(itemBoxCloseButton, L"CLOSE", L"關閉");
             itemBoxCloseButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxCloseClick);
             itemBoxPanel->Controls->Add(itemBoxCloseButton);
             this->Controls->Add(itemBoxPanel);
-
-            playAgainButton = MakeButton(L"PLAY AGAIN", 28, 681, 165, 54, gold, Color::FromArgb(28, 28, 32));
-            playAgainButton->Visible = false;
-            playAgainButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
-            this->Controls->Add(playAgainButton);
 
             this->KeyPreview = true;
             this->KeyDown += gcnew KeyEventHandler(this, &Form1::OnFormKeyDown);
             BuildSettingsScreen();
             BuildResultScreen();
             BuildInitialCompositionScreen();
+            BuildDifficultyScreen();
 
-            // Explicitly place decorative background panels behind all sibling controls.
-            // This prevents panels from covering card displays, labels, buttons, and the log.
             arena->SendToBack();
             portraitPanel->SendToBack();
             logPanel->SendToBack();
@@ -499,14 +575,15 @@ namespace CppCLRWinFormsProject {
         void BuildInitialCompositionScreen()
         {
             initialCompositionPanel = gcnew Panel();
-            initialCompositionPanel->Size = Drawing::Size(760, 500);
+            initialCompositionPanel->Size = Drawing::Size(700, 300);
             initialCompositionPanel->Location = Point(
                 (this->ClientSize.Width - initialCompositionPanel->Width) / 2,
                 (this->ClientSize.Height - initialCompositionPanel->Height) / 2);
             initialCompositionPanel->BackColor = Color::FromArgb(30, 32, 42);
             initialCompositionPanel->BorderStyle = BorderStyle::FixedSingle;
 
-            Label^ title = MakeLabel(L"INITIAL CARD COMPOSITION", 30, 20, 700, 42, 22, gold, true);
+            Label^ title = MakeLabel(L"INITIAL CARD COMPOSITION", 20, 20, 660, 42, 22, gold, true);
+            RegisterLocalized(title, L"INITIAL CARD COMPOSITION", L"初始卡組");
             title->TextAlign = ContentAlignment::MiddleCenter;
             initialCompositionPanel->Controls->Add(title);
 
@@ -518,12 +595,13 @@ namespace CppCLRWinFormsProject {
             initialPlayerCountLabels = gcnew array<Label^>(3);
             initialCpuCountLabels = gcnew array<Label^>(3);
 
-            Label^ cpuTitle = MakeLabel(L"COMBINED INITIAL DECK", 45, 78, 670, 24, 11, muted, true);
+            Label^ cpuTitle = MakeLabel(L"COMBINED INITIAL DECK", 20, 78, 660, 24, 11, muted, true);
+            RegisterLocalized(cpuTitle, L"COMBINED INITIAL DECK", L"合計初始卡組");
             cpuTitle->TextAlign = ContentAlignment::MiddleCenter;
             initialCompositionPanel->Controls->Add(cpuTitle);
 
             for (int i = 0; i < 3; ++i) {
-                int x = 115 + i * 190;
+                int x = 85 + i * 190;
 
                 initialCpuCardDisplays[i] = MakeLabel(L"", x, 108, 150, 105, 10, Color::White, true);
                 initialCpuCardDisplays[i]->BackColor = Color::Transparent;
@@ -545,7 +623,8 @@ namespace CppCLRWinFormsProject {
             }
 
             initialCompositionConfirmButton = MakeButton(
-                L"CONFIRM", 570, 438, 150, 42, gold, Color::FromArgb(28, 28, 32));
+                L"CONFIRM", 530, 250, 150, 42, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalized(initialCompositionConfirmButton, L"CONFIRM", L"確認");
             initialCompositionConfirmButton->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
             initialCompositionConfirmButton->Click += gcnew EventHandler(this, &Form1::OnInitialCompositionConfirm);
             initialCompositionPanel->Controls->Add(initialCompositionConfirmButton);
@@ -586,15 +665,19 @@ namespace CppCLRWinFormsProject {
             resultPanel->BorderStyle = BorderStyle::FixedSingle;
 
             resultTitleLabel = MakeLabel(L"VICTORY", 35, 42, 490, 70, 32, Color::FromArgb(128, 218, 160), true);
+            RegisterLocalized(resultTitleLabel, L"VICTORY", L"勝利");
             resultTitleLabel->TextAlign = ContentAlignment::MiddleCenter;
             resultDetailLabel = MakeLabel(L"You defeated the opponent.", 45, 125, 470, 52, 13, Color::White, false);
+            RegisterLocalized(resultDetailLabel, L"You defeated the opponent.", L"你擊敗了對手。");
             resultDetailLabel->TextAlign = ContentAlignment::MiddleCenter;
 
             Button^ againButton = MakeButton(L"PLAY AGAIN", 70, 235, 190, 52, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalized(againButton, L"PLAY AGAIN", L"再玩一次");
             againButton->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
             againButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
 
             Button^ homeButton = MakeButton(L"RETURN TO HOME", 300, 235, 190, 52, panel2, Color::White);
+            RegisterLocalized(homeButton, L"RETURN TO HOME", L"返回首頁");
             homeButton->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
             homeButton->Click += gcnew EventHandler(this, &Form1::OnReturnHome);
 
@@ -611,13 +694,15 @@ namespace CppCLRWinFormsProject {
             if (resultPanel == nullptr) return;
 
             bool won = cpuHp <= 0;
-            resultTitleLabel->Text = won ? L"VICTORY" : L"DEFEAT";
+            resultTitleLabel->Text = won
+                ? TextForLanguage(L"VICTORY", L"勝利")
+                : TextForLanguage(L"DEFEAT", L"失敗");
             resultTitleLabel->ForeColor = won
                 ? Color::FromArgb(128, 218, 160)
                 : Color::FromArgb(241, 115, 126);
             resultDetailLabel->Text = won
-                ? L"You defeated the CPU opponent."
-                : L"Your HP has reached zero. The CPU wins this duel.";
+                ? TextForLanguage(L"You defeated the CPU opponent.", L"你擊敗了 CPU 對手。")
+                : TextForLanguage(L"Your HP has reached zero. The CPU wins this duel.", L"你的生命值歸零，CPU 贏得這場對決。");
             resultPanel->Visible = true;
             resultPanel->BringToFront();
         }
@@ -626,6 +711,7 @@ namespace CppCLRWinFormsProject {
         {
             if (resultPanel != nullptr) resultPanel->Visible = false;
             if (settingsPanel != nullptr) settingsPanel->Visible = false;
+            if (difficultyPanel != nullptr) difficultyPanel->Visible = false;
             homePanel->Visible = true;
             homePanel->BringToFront();
         }
@@ -633,7 +719,7 @@ namespace CppCLRWinFormsProject {
         void BuildSettingsScreen()
         {
             settingsPanel = gcnew Panel();
-            settingsPanel->Size = Drawing::Size(520, 330);
+            settingsPanel->Size = Drawing::Size(520, 410);
             settingsPanel->Location = Point(
                 (this->ClientSize.Width - settingsPanel->Width) / 2,
                 (this->ClientSize.Height - settingsPanel->Height) / 2);
@@ -641,15 +727,35 @@ namespace CppCLRWinFormsProject {
             settingsPanel->BorderStyle = BorderStyle::FixedSingle;
 
             Label^ title = MakeLabel(L"GAME SETTINGS", 30, 25, 460, 42, 22, gold, true);
+            RegisterLocalized(title, L"GAME SETTINGS", L"遊戲設定");
             title->TextAlign = ContentAlignment::MiddleCenter;
 
-            Button^ homeButton = MakeButton(L"RETURN TO HOME", 35, 95, 215, 48, panel2, Color::White);
+            Button^ homeButton = MakeButton(L"RETURN TO HOME", 35, 85, 215, 48, panel2, Color::White);
+            RegisterLocalized(homeButton, L"RETURN TO HOME", L"返回首頁");
             homeButton->Click += gcnew EventHandler(this, &Form1::OnReturnHome);
 
             Button^ restartButton = MakeButton(L"START NEW GAME", 270, 95, 215, 48, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalized(restartButton, L"START NEW GAME", L"開始新遊戲");
             restartButton->Click += gcnew EventHandler(this, &Form1::OnStartNewGameFromSettings);
 
-            Label^ difficultyTitle = MakeLabel(L"NEW GAME DIFFICULTY", 35, 180, 450, 28, 11, muted, true);
+            Label^ languageTitle = MakeLabel(L"LANGUAGE", 35, 155, 450, 28, 11, muted, true);
+            RegisterLocalized(languageTitle, L"LANGUAGE", L"?y??");
+            languageTitle->TextAlign = ContentAlignment::MiddleCenter;
+
+            settingsLanguageBox = gcnew ComboBox();
+            settingsLanguageBox->DropDownStyle = ComboBoxStyle::DropDownList;
+            settingsLanguageBox->Items->AddRange(gcnew array<Object^>{ L"English", L"?c?餤??" });
+            settingsLanguageBox->SelectedIndex = traditionalChinese ? 1 : 0;
+            settingsLanguageBox->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Regular);
+            settingsLanguageBox->Location = Point(140, 188);
+            settingsLanguageBox->Size = Drawing::Size(240, 38);
+            settingsLanguageBox->BackColor = panel2;
+            settingsLanguageBox->ForeColor = Color::White;
+            settingsLanguageBox->FlatStyle = FlatStyle::Flat;
+            settingsLanguageBox->SelectedIndexChanged += gcnew EventHandler(this, &Form1::OnLanguageChanged);
+
+            Label^ difficultyTitle = MakeLabel(L"NEW GAME DIFFICULTY", 35, 245, 450, 28, 11, muted, true);
+            RegisterLocalized(difficultyTitle, L"NEW GAME DIFFICULTY", L"新遊戲難度");
             difficultyTitle->TextAlign = ContentAlignment::MiddleCenter;
 
             settingsDifficultyBox = gcnew ComboBox();
@@ -657,18 +763,21 @@ namespace CppCLRWinFormsProject {
             settingsDifficultyBox->Items->AddRange(gcnew array<Object^>{ L"Easy", L"Normal", L"Hard" });
             settingsDifficultyBox->SelectedIndex = difficulty;
             settingsDifficultyBox->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Regular);
-            settingsDifficultyBox->Location = Point(140, 220);
+            settingsDifficultyBox->Location = Point(140, 278);
             settingsDifficultyBox->Size = Drawing::Size(240, 38);
             settingsDifficultyBox->BackColor = panel2;
             settingsDifficultyBox->ForeColor = Color::White;
             settingsDifficultyBox->FlatStyle = FlatStyle::Flat;
 
-            Label^ hint = MakeLabel(L"Difficulty takes effect when starting a new game.", 25, 280, 470, 22, 9, muted, false);
+            Label^ hint = MakeLabel(L"Difficulty takes effect when starting a new game.", 25, 338, 470, 22, 9, muted, false);
+            RegisterLocalized(hint, L"Difficulty takes effect when starting a new game.", L"難度會在開始新遊戲時生效。");
             hint->TextAlign = ContentAlignment::MiddleCenter;
 
             settingsPanel->Controls->Add(title);
             settingsPanel->Controls->Add(homeButton);
             settingsPanel->Controls->Add(restartButton);
+            settingsPanel->Controls->Add(languageTitle);
+            settingsPanel->Controls->Add(settingsLanguageBox);
             settingsPanel->Controls->Add(difficultyTitle);
             settingsPanel->Controls->Add(settingsDifficultyBox);
             settingsPanel->Controls->Add(hint);
@@ -679,7 +788,8 @@ namespace CppCLRWinFormsProject {
 
         void OnSettingsClick(Object^ sender, EventArgs^ e)
         {
-            if (homePanel != nullptr && homePanel->Visible) return;
+            if (homePanel != nullptr && homePanel->Visible)
+                homePanel->Visible = false;
             settingsPanel->Visible = !settingsPanel->Visible;
             if (settingsPanel->Visible) settingsPanel->BringToFront();
         }
@@ -703,9 +813,11 @@ namespace CppCLRWinFormsProject {
             StartNewGame();
             ClearCardImage(playerCardDisplay);
             ClearCardImage(cpuCardDisplay);
-            resultLabel->Text = L"Choose a card from your hand";
+            resultLabel->Text = TextForLanguage(L"Choose a card from your hand", L"請從手牌選擇一張卡牌");
             resultLabel->ForeColor = gold;
-            statusLabel->Text = L"Tip: items are consumable. Used cards return to the discard pile.";
+            statusLabel->Text = TextForLanguage(
+                L"Tip: items are consumable. Used cards return to the discard pile.",
+                L"提示：道具為消耗品。使用過的卡牌會回到棄牌堆。");
             UpdateInterface();
             settingsPanel->Visible = false;
             if (initialCompositionPanel != nullptr) ShowInitialCompositionScreen();
@@ -720,42 +832,90 @@ namespace CppCLRWinFormsProject {
             Label^ description = MakeLabel(
                 L"A strategic card battle based on the classic game.",
                 170, 270, 780, 30, 11, Color::FromArgb(205, 207, 216), false);
+            RegisterLocalized(description,
+                L"A strategic card battle based on the classic game.",
+                L"?H?g??C??????????????d?P??M?C");
             description->TextAlign = ContentAlignment::MiddleCenter;
 
-            Label^ difficultyTitle = MakeLabel(L"CPU DIFFICULTY", 405, 365, 310, 26, 11, gold, true);
-            difficultyTitle->TextAlign = ContentAlignment::MiddleCenter;
-
-            homeDifficultyBox = gcnew ComboBox();
-            homeDifficultyBox->DropDownStyle = ComboBoxStyle::DropDownList;
-            homeDifficultyBox->Items->AddRange(gcnew array<Object^>{ L"Easy", L"Normal", L"Hard" });
-            homeDifficultyBox->SelectedIndex = difficulty;
-            homeDifficultyBox->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Regular);
-            homeDifficultyBox->Location = Point(440, 398);
-            homeDifficultyBox->Size = Drawing::Size(240, 38);
-            homeDifficultyBox->BackColor = panel2;
-            homeDifficultyBox->ForeColor = Color::White;
-            homeDifficultyBox->FlatStyle = FlatStyle::Flat;
-            homeDifficultyBox->SelectedIndexChanged += gcnew EventHandler(this, &Form1::OnHomeDifficultyChanged);
-
-            Button^ startButton = MakeButton(L"START GAME", 390, 475, 340, 58, gold, Color::FromArgb(28, 28, 32));
+            Button^ startButton = MakeButton(L"START GAME", 390, 400, 340, 58, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalized(startButton, L"START GAME", L"?}?l?C??");
             startButton->Font = gcnew Drawing::Font(L"Segoe UI", 14, FontStyle::Bold);
             startButton->Click += gcnew EventHandler(this, &Form1::OnStartGame);
 
-            Button^ exitButton = MakeButton(L"EXIT GAME", 430, 550, 260, 44, panel2, Color::White);
+            Button^ settingsHomeButton = MakeButton(L"SETTINGS", 390, 475, 340, 48, panel2, Color::White);
+            RegisterLocalized(settingsHomeButton, L"SETTINGS", L"?]?w");
+            settingsHomeButton->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
+
+            Button^ exitButton = MakeButton(L"EXIT GAME", 430, 540, 260, 44, panel2, Color::White);
+            RegisterLocalized(exitButton, L"EXIT GAME", L"???}?C??");
             exitButton->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
             exitButton->Click += gcnew EventHandler(this, &Form1::OnExitGame);
 
-            Label^ footer = MakeLabel(L"Choose a difficulty, then begin your duel.", 170, 650, 780, 24, 9, muted, false);
+            Label^ footer = MakeLabel(L"Press START GAME to choose difficulty and begin your duel.", 170, 650, 780, 24, 9, muted, false);
+            RegisterLocalized(footer, L"Press START GAME to choose difficulty and begin your duel.", L"???}?l?C??H?????????}?l??M?C");
             footer->TextAlign = ContentAlignment::MiddleCenter;
 
             homePanel->Controls->Add(description);
-            homePanel->Controls->Add(difficultyTitle);
-            homePanel->Controls->Add(homeDifficultyBox);
             homePanel->Controls->Add(startButton);
+            homePanel->Controls->Add(settingsHomeButton);
             homePanel->Controls->Add(exitButton);
             homePanel->Controls->Add(footer);
             this->Controls->Add(homePanel);
             homePanel->BringToFront();
+        }
+
+        void BuildDifficultyScreen()
+        {
+            difficultyPanel = gcnew Panel();
+            difficultyPanel->Size = Drawing::Size(520, 300);
+            difficultyPanel->Location = Point(
+                (this->ClientSize.Width - difficultyPanel->Width) / 2,
+                (this->ClientSize.Height - difficultyPanel->Height) / 2);
+            difficultyPanel->BackColor = panel;
+            difficultyPanel->BorderStyle = BorderStyle::FixedSingle;
+
+            Label^ title = MakeLabel(L"SELECT CPU DIFFICULTY", 30, 30, 460, 42, 22, gold, true);
+            RegisterLocalized(title, L"SELECT CPU DIFFICULTY", L"????? CPU ????");
+            title->TextAlign = ContentAlignment::MiddleCenter;
+
+            startDifficultyBox = gcnew ComboBox();
+            startDifficultyBox->DropDownStyle = ComboBoxStyle::DropDownList;
+            startDifficultyBox->Items->AddRange(gcnew array<Object^>{ L"Easy", L"Normal", L"Hard" });
+            startDifficultyBox->SelectedIndex = difficulty;
+            startDifficultyBox->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Regular);
+            startDifficultyBox->Location = Point(140, 105);
+            startDifficultyBox->Size = Drawing::Size(240, 38);
+            startDifficultyBox->BackColor = panel2;
+            startDifficultyBox->ForeColor = Color::White;
+            startDifficultyBox->FlatStyle = FlatStyle::Flat;
+
+            Button^ confirm = MakeButton(L"CONFIRM", 160, 190, 200, 48, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalized(confirm, L"CONFIRM", L"?T?{?}?l");
+            confirm->Click += gcnew EventHandler(this, &Form1::OnDifficultyConfirmed);
+
+            difficultyPanel->Controls->Add(title);
+            difficultyPanel->Controls->Add(startDifficultyBox);
+            difficultyPanel->Controls->Add(confirm);
+            this->Controls->Add(difficultyPanel);
+            difficultyPanel->Visible = false;
+        }
+
+        void OnDifficultyConfirmed(Object^ sender, EventArgs^ e)
+        {
+            if (startDifficultyBox->SelectedIndex >= 0)
+                difficulty = startDifficultyBox->SelectedIndex;
+            StartNewGame();
+            if (resultPanel != nullptr) resultPanel->Visible = false;
+            ClearCardImage(playerCardDisplay);
+            ClearCardImage(cpuCardDisplay);
+            resultLabel->Text = TextForLanguage(L"Choose a card from your hand", L"??q??P???@?i?d?P");
+            resultLabel->ForeColor = gold;
+            statusLabel->Text = TextForLanguage(
+                L"Tip: items are consumable. Used cards return to the discard pile.",
+                L"????G?D??????~?C??ιL???d?P?|?^???P??C");
+            UpdateInterface();
+            difficultyPanel->Visible = false;
+            ShowInitialCompositionScreen();
         }
 
         void OnHomeDifficultyChanged(Object^ sender, EventArgs^ e)
@@ -768,23 +928,9 @@ namespace CppCLRWinFormsProject {
 
         void OnStartGame(Object^ sender, EventArgs^ e)
         {
-            if (homeDifficultyBox->SelectedIndex >= 0)
-                difficulty = homeDifficultyBox->SelectedIndex;
-            if (settingsDifficultyBox != nullptr)
-                settingsDifficultyBox->SelectedIndex = difficulty;
-
-            StartNewGame();
-            if (resultPanel != nullptr) resultPanel->Visible = false;
-            if (playerCardDisplay != nullptr) {
-                ClearCardImage(playerCardDisplay);
-                ClearCardImage(cpuCardDisplay);
-                resultLabel->Text = L"Choose a card from your hand";
-                resultLabel->ForeColor = gold;
-                statusLabel->Text = L"Tip: items are consumable. Used cards return to the discard pile.";
-                UpdateInterface();
-            }
             homePanel->Visible = false;
-            ShowInitialCompositionScreen();
+            difficultyPanel->Visible = true;
+            difficultyPanel->BringToFront();
         }
 
         void OnExitGame(Object^ sender, EventArgs^ e)
@@ -836,7 +982,7 @@ namespace CppCLRWinFormsProject {
             if (battleLog == nullptr) return;
 
             if (usedCardHistory->Count == 0) {
-                battleLog->Text = L"No cards have been used yet.";
+                battleLog->Text = TextForLanguage(L"No cards have been used yet.", L"尚未使用任何卡牌。");
                 return;
             }
 
@@ -863,9 +1009,9 @@ namespace CppCLRWinFormsProject {
         {
             if (playerHpLabel == nullptr) return;
             UpdateDeckTracker();
-            playerHpLabel->Text = String::Format(L"PLAYER HP: {0} / 3", playerHp);
-            cpuHpLabel->Text = String::Format(L"CPU HP: {0} / 3", cpuHp);
-            roundLabel->Text = String::Format(L"ROUND {0:00}", roundNumber);
+            playerHpLabel->Text = String::Format(TextForLanguage(L"PLAYER HP: {0} / 3", L"玩家生命值：{0} / 3"), playerHp);
+            cpuHpLabel->Text = String::Format(TextForLanguage(L"CPU HP: {0} / 3", L"CPU 生命值：{0} / 3"), cpuHp);
+            roundLabel->Text = String::Format(TextForLanguage(L"ROUND {0:00}", L"第 {0:00} 回合"), roundNumber);
             if (cpuHandFanPanel != nullptr) cpuHandFanPanel->Invalidate();
 
             for (int i = 0; i < handButtons->Length; ++i) {
@@ -893,20 +1039,24 @@ namespace CppCLRWinFormsProject {
 
             if (playCardButton != nullptr) {
                 playCardButton->Visible = !gameOver;
-                playCardButton->Text = roundAwaitingContinue ? L"CONTINUE" : L"PLAY CARD";
+                playCardButton->Text = roundAwaitingContinue
+                    ? TextForLanguage(L"CONTINUE", L"繼續")
+                    : TextForLanguage(L"PLAY CARD", L"出牌");
                 playCardButton->Enabled = !gameOver &&
                     (roundAwaitingContinue || (selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count));
             }
 
             bool canUseItem = !gameOver && !roundAwaitingContinue && !playerUsedItemThisRound;
             itemBoxButton->Enabled = canUseItem;
-            itemBoxButton->Text = playerUsedItemThisRound ? L"ITEM BOX  /  USED THIS ROUND" : L"OPEN ITEM BOX";
+            itemBoxButton->Text = playerUsedItemThisRound
+                ? TextForLanguage(L"ITEM BOX  /  USED THIS ROUND", L"道具箱／本回合已使用")
+                : TextForLanguage(L"OPEN ITEM BOX", L"開啟道具箱");
             for (int i = 0; i < itemButtons->Length; ++i) {
                 bool used = playerItems[i];
                 itemButtons[i]->Enabled = canUseItem && !used;
                 itemButtons[i]->BackColor = used ? Color::FromArgb(55, 56, 62) : panel2;
                 itemButtons[i]->ForeColor = used ? Color::FromArgb(115, 117, 126) : Color::White;
-                itemButtons[i]->Text = (used ? L"[USED] " : L"") + itemNames[i];
+                itemButtons[i]->Text = (used ? TextForLanguage(L"[USED] ", L"[已使用] ") : L"") + itemNames[i];
             }
             if (!canUseItem) itemBoxPanel->Visible = false;
             playAgainButton->Visible = false;
@@ -923,9 +1073,13 @@ namespace CppCLRWinFormsProject {
             CardType selected = playerHand[index];
             ShowCardBackImage(playerCardDisplay);
             ShowCardBackImage(cpuCardDisplay);
-            resultLabel->Text = L"Card selected. Press PLAY CARD to reveal both cards.";
+            resultLabel->Text = TextForLanguage(
+                L"Card selected. Press PLAY CARD to reveal both cards.",
+                L"已選擇卡牌。按下出牌以揭示雙方卡牌。");
             resultLabel->ForeColor = gold;
-            statusLabel->Text = L"Card selected. You can choose another card or press PLAY CARD.";
+            statusLabel->Text = TextForLanguage(
+                L"Card selected. You can choose another card or press PLAY CARD.",
+                L"已選擇卡牌。你可以改選其他卡牌或按下出牌。");
             UpdateInterface();
         }
 
@@ -940,9 +1094,11 @@ namespace CppCLRWinFormsProject {
                 selectedCardIndex = -1;
                 ClearCardImage(playerCardDisplay);
                 ClearCardImage(cpuCardDisplay);
-                resultLabel->Text = L"Choose a card from your hand";
+                resultLabel->Text = TextForLanguage(L"Choose a card from your hand", L"請從手牌選擇一張卡牌");
                 resultLabel->ForeColor = gold;
-                statusLabel->Text = L"Previous round cleared. Select an item (optional), then choose a card.";
+                statusLabel->Text = TextForLanguage(
+                    L"Previous round cleared. Select an item (optional), then choose a card.",
+                    L"上一回合已清除。可選擇使用道具，然後選擇一張卡牌。");
                 UpdateInterface();
                 return;
             }
