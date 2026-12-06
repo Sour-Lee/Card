@@ -52,7 +52,7 @@ namespace CardDuel
         Add(L"item.shield.name",       L"護盾", L"Shield");
         Add(L"item.shield.desc",       L"抵擋下一次受到的傷害", L"Blocks the next damage received.");
         Add(L"item.potion.name",       L"生命藥水", L"Health Potion");
-        Add(L"item.potion.desc",       L"恢復 1 點 HP（最多 3 點）", L"Restores 1 HP (max 3).");
+        Add(L"item.potion.desc",       L"恢復 1 點 HP", L"Restores 1 HP.");
         Add(L"item.transformer.name",  L"變形器", L"Transformer");
         Add(L"item.transformer.desc",  L"改變手牌中一張牌的種類", L"Changes the type of one card in your hand.");
         Add(L"item.exchanger.name",    L"交換器", L"Exchanger");
@@ -85,8 +85,8 @@ namespace CardDuel
         Add(L"ui.hand.select",  L"你的手牌／選擇一張牌", L"Your Hand / Select One Card");
 
         Add(L"ui.round",        L"第 {0:00} 回合", L"ROUND {0:00}");
-        Add(L"ui.hp.player",    L"玩家生命值：{0} / 3", L"PLAYER HP: {0} / 3");
-        Add(L"ui.hp.cpu",       L"CPU 生命值：{0} / 3", L"CPU HP: {0} / 3");
+        Add(L"ui.hp.player", L"玩家生命值：{0} / {1}", L"PLAYER HP: {0} / {1}");
+        Add(L"ui.hp.cpu", L"CPU 生命值：{0} / {1}", L"CPU HP: {0} / {1}");
         Add(L"ui.choose",       L"請從手牌選擇一張牌", L"Choose a card from your hand");
         Add(L"ui.tie",          L"平手", L"IT'S A TIE");
         Add(L"ui.round.win",    L"你贏了這回合 ／ CPU -{0} HP", L"YOU WIN  /  CPU -{0} HP");
@@ -138,9 +138,17 @@ namespace CardDuel
         Add(L"map.title", L"選擇前進的路線", L"Choose Your Path");
         Add(L"map.battle", L"戰鬥", L"Battle");
         Add(L"map.rest", L"休息", L"Rest");
+        Add(L"map.elite", L"精英", L"Elite");
         Add(L"map.boss", L"Boss", L"BOSS");
-        Add(L"map.hp", L"生命：{0} / 3", L"HP: {0} / 3");
+        Add(L"map.hp", L"生命：{0} / {1}", L"HP: {0} / {1}");
         Add(L"map.rest.healed", L"在休息區恢復了 {0} 點 HP", L"Rested and restored {0} HP");
         Add(L"map.run.clear", L"你通過了所有樓層並擊敗 Boss！", L"You cleared every floor and defeated the Boss!");
+        Add(L"reward.title", L"戰利品", L"Reward");
+        Add(L"reward.found", L"你發現了一個道具，要拿走嗎？", L"You found an item. Take it?");
+        Add(L"reward.take", L"拿取", L"Take");
+        Add(L"reward.skip", L"放棄", L"Skip");
+        Add(L"map.hint", L"點擊發亮的節點前進", L"Click a glowing node to advance");
+        Add(L"map.items", L"持有道具", L"Items");
+        Add(L"map.floor", L"第 {0} / {1} 層", L"Floor {0} / {1}");
     }
 }

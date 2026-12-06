@@ -12,6 +12,12 @@ namespace CppCLRWinFormsProject {
 
     public enum class CardType { Rock, Paper, Scissors };
 
+    public ref class BufferedPanel : public Panel
+    {
+    public:
+        BufferedPanel() { this->DoubleBuffered = true; this->ResizeRedraw = true; }
+    };
+
     public ref class Form1 : public Form
     {
     public:
@@ -48,7 +54,7 @@ namespace CppCLRWinFormsProject {
         List<CardType>^ playerHand;
         List<CardType>^ cpuHand;
         List<CardType>^ discardPile;
-        array<bool>^ playerItems;
+        array<int>^ playerItemCounts;
         array<bool>^ cpuItems;
         array<String^>^ itemKeys;
         array<Button^>^ handButtons;
@@ -119,12 +125,23 @@ namespace CppCLRWinFormsProject {
         Panel^ mapPanel;
         Label^ mapHpLabel;
         Label^ mapStatusLabel;
-        Dictionary<CardDuel::MapNode^, Button^>^ mapButtons;
         Button^ resultAgainButton;
         Button^ resultContinueButton;
         int runHp;
         int runDifficulty;
         literal int RestHeal = 2;
+        array<String^>^ itemAssetFiles;
+        Panel^ rewardPanel;
+        Label^ rewardIconLabel;
+        Label^ rewardNameLabel;
+        Label^ rewardDescLabel;
+        int rewardItem;
+        literal int MaxHp = 10;
+        CardDuel::MapNode^ hoverNode;
+        Label^ mapItemsLabel;
+        Label^ battleInfoLabel;
+        Panel^ playerHpBar;
+        Panel^ cpuHpBar;
 
 
         // ------------------------------------------------------------------
@@ -164,67 +181,80 @@ namespace CppCLRWinFormsProject {
             else roundNote = roundNote + L"  |  " + note;
         }
 
+        void DrawHpBar(Object^ sender, PaintEventArgs^ e)
+        {
+            Panel^ bar = safe_cast<Panel^>(sender);
+            bool isPlayer = (bar == playerHpBar);
+            int hp = isPlayer ? playerHp : cpuHp;
+            Color c = isPlayer ? Color::FromArgb(128, 218, 160) : Color::FromArgb(241, 115, 126);
+            int gap = 2;
+            float segW = (bar->Width - gap * (MaxHp - 1)) / (float)MaxHp;
+            SolidBrush^ on = gcnew SolidBrush(c);
+            SolidBrush^ off = gcnew SolidBrush(Color::FromArgb(70, 48, 50));
+            for (int i = 0; i < MaxHp; ++i)
+                e->Graphics->FillRectangle(i < hp ? on : off,
+                    i * (segW + gap), 0.0f, segW, (float)bar->Height);
+            delete on;
+            delete off;
+        }
+
         // ------------------------------------------------------------------
         // Map
         // ------------------------------------------------------------------
+        int FloorY(int floor) { return 668 - floor * 60; }
+
         Point NodeCenter(CardDuel::MapNode^ n)
         {
             int mid = this->ClientSize.Width / 2;
             int cx = (n->Floor == CardDuel::GameMap::Floors - 1)
                 ? mid
-                : mid + (int)((n->Col - (CardDuel::GameMap::Cols - 1) / 2.0) * 190);
-            int cy = 620 - n->Floor * 115;
-            return Point(cx, cy);
+                : mid + (int)((n->Col - (CardDuel::GameMap::Cols - 1) / 2.0) * 150);
+            return Point(cx, FloorY(n->Floor));
+        }
+
+        int NodeRadius(CardDuel::MapNode^ n)
+        {
+            return n->Type == CardDuel::MapNodeType::Boss ? 34 : 26;
+        }
+
+        String^ NodeKey(CardDuel::MapNodeType t)
+        {
+            if (t == CardDuel::MapNodeType::Boss) return L"map.boss";
+            if (t == CardDuel::MapNodeType::Rest) return L"map.rest";
+            if (t == CardDuel::MapNodeType::Elite) return L"map.elite";
+            return L"map.battle";
         }
 
         void BuildMapScreen()
         {
-            mapPanel = gcnew Panel();
+            mapPanel = gcnew BufferedPanel();
             mapPanel->Dock = DockStyle::Fill;
             mapPanel->BackColor = bg;
-            mapPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawMapEdges);
+            mapPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawMap);
+            mapPanel->MouseMove += gcnew MouseEventHandler(this, &Form1::OnMapMouseMove);
+            mapPanel->MouseClick += gcnew MouseEventHandler(this, &Form1::OnMapMouseClick);
 
             Label^ title = MakeLabel(L"", 120, 16, 880, 40, 20, gold, true);
             RegisterLocalizedKey(title, L"map.title");
             title->TextAlign = ContentAlignment::MiddleCenter;
 
             mapStatusLabel = MakeLabel(L"", 120, 58, 880, 24, 11, muted, true);
+            RegisterLocalizedKey(mapStatusLabel, L"map.hint");
             mapStatusLabel->TextAlign = ContentAlignment::MiddleCenter;
 
             mapHpLabel = MakeLabel(L"", 30, 22, 240, 28, 13, Color::FromArgb(128, 218, 160), true);
 
+            mapItemsLabel = MakeLabel(L"", 22, 520, 180, 180, 9, muted, false);
+            mapItemsLabel->TextAlign = ContentAlignment::BottomLeft;
+
             mapPanel->Controls->Add(title);
             mapPanel->Controls->Add(mapStatusLabel);
             mapPanel->Controls->Add(mapHpLabel);
-            mapButtons = gcnew Dictionary<CardDuel::MapNode^, Button^>();
+            mapPanel->Controls->Add(mapItemsLabel);
             mapPanel->Visible = false;
             this->Controls->Add(mapPanel);
         }
 
-        void RebuildMapButtons()
-        {
-            for each (KeyValuePair<CardDuel::MapNode^, Button^> kv in mapButtons) {
-                localizedKeys->Remove(kv.Value);
-                mapPanel->Controls->Remove(kv.Value);
-                delete kv.Value;
-            }
-            mapButtons->Clear();
-
-            for each (CardDuel::MapNode ^ n in gameMap->Nodes) {
-                bool isBoss = n->Type == CardDuel::MapNodeType::Boss;
-                int size = isBoss ? 96 : 76;
-                Point c = NodeCenter(n);
-                Button^ b = MakeButton(L"", c.X - size / 2, c.Y - size / 2, size, size, panel2, Color::White);
-                b->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
-                b->Tag = n;
-                b->Click += gcnew EventHandler(this, &Form1::OnMapNodeClick);
-                String^ key = isBoss ? L"map.boss"
-                    : (n->Type == CardDuel::MapNodeType::Rest ? L"map.rest" : L"map.battle");
-                RegisterLocalizedKey(b, key);
-                mapPanel->Controls->Add(b);
-                mapButtons->Add(n, b);
-            }
-        }
 
         bool IsSelectable(CardDuel::MapNode^ n)
         {
@@ -232,54 +262,195 @@ namespace CppCLRWinFormsProject {
             return currentNode->Next->Contains(n);
         }
 
+
+        CardDuel::MapNode^ NodeAt(Point p)
+        {
+            if (gameMap == nullptr) return nullptr;
+            for each (CardDuel::MapNode ^ n in gameMap->Nodes) {
+                Point c = NodeCenter(n);
+                int r = NodeRadius(n);
+                int dx = p.X - c.X, dy = p.Y - c.Y;
+                if (dx * dx + dy * dy <= r * r) return n;
+            }
+            return nullptr;
+        }
+
+        Color NodeAccent(CardDuel::MapNodeType t)
+        {
+            if (t == CardDuel::MapNodeType::Elite) return Color::FromArgb(241, 115, 126);
+            if (t == CardDuel::MapNodeType::Rest)  return Color::FromArgb(128, 218, 160);
+            if (t == CardDuel::MapNodeType::Boss)  return gold;
+            return Color::White;
+        }
+
+        Color NodeFill(CardDuel::MapNodeType t)
+        {
+            if (t == CardDuel::MapNodeType::Elite) return Color::FromArgb(84, 36, 42);
+            if (t == CardDuel::MapNodeType::Rest)  return Color::FromArgb(34, 66, 50);
+            if (t == CardDuel::MapNodeType::Boss)  return Color::FromArgb(88, 66, 30);
+            return panel2;
+        }
+
         void RefreshMap()
         {
-            for each (KeyValuePair<CardDuel::MapNode^, Button^> kv in mapButtons) {
-                CardDuel::MapNode^ n = kv.Key;
-                Button^ b = kv.Value;
-                bool sel = IsSelectable(n);
-                b->Enabled = sel;
-                if (n == currentNode) {
-                    b->BackColor = gold; b->ForeColor = Color::FromArgb(28, 28, 32);
-                }
-                else if (n->Visited) {
-                    b->BackColor = Color::FromArgb(55, 56, 62); b->ForeColor = Color::FromArgb(115, 117, 126);
-                }
-                else if (sel) {
-                    b->BackColor = panel2; b->ForeColor = Color::White;
-                    b->FlatAppearance->BorderColor = gold;
-                }
-                else {
-                    b->BackColor = panel; b->ForeColor = muted;
-                }
-            }
-            mapHpLabel->Text = String::Format(Tr(L"map.hp"), runHp);
+            mapHpLabel->Text = String::Format(Tr(L"map.hp"), runHp, MaxHp);
+            String^ items = Tr(L"map.items") + L"\r\n";
+            for (int i = 0; i < 8; ++i)
+                if (playerItemCounts[i] > 0)
+                    items += String::Format(L"{0} x{1}", ItemName(i), playerItemCounts[i]) + L"\r\n";
+            mapItemsLabel->Text = items;
             mapPanel->Invalidate();
         }
 
-        void DrawMapEdges(Object^ sender, PaintEventArgs^ e)
+        void OnMapMouseMove(Object^ sender, MouseEventArgs^ e)
+        {
+            CardDuel::MapNode^ n = NodeAt(e->Location);
+            if (n != nullptr && !IsSelectable(n)) n = nullptr;
+            if (n != hoverNode) {
+                hoverNode = n;
+                mapPanel->Cursor = (n != nullptr) ? Cursors::Hand : Cursors::Default;
+                mapPanel->Invalidate();
+            }
+        }
+
+        void OnMapMouseClick(Object^ sender, MouseEventArgs^ e)
+        {
+            if (e->Button != System::Windows::Forms::MouseButtons::Left) return;
+            CardDuel::MapNode^ n = NodeAt(e->Location);
+            if (n != nullptr && IsSelectable(n)) EnterNode(n);
+        }
+
+        void EnterNode(CardDuel::MapNode^ node)
+        {
+            currentNode = node;
+            node->Visited = true;
+            hoverNode = nullptr;
+            mapPanel->Cursor = Cursors::Default;
+
+            if (node->Type == CardDuel::MapNodeType::Rest) {
+                int before = runHp;
+                runHp = Math::Min(MaxHp, runHp + RestHeal);
+                mapStatusLabel->Text = String::Format(Tr(L"map.rest.healed"), runHp - before);
+                RefreshMap();
+                return;
+            }
+            mapStatusLabel->Text = L"";
+            mapPanel->Visible = false;
+            StartBattle(node);
+        }
+
+        void DrawMap(Object^ sender, PaintEventArgs^ e)
         {
             if (gameMap == nullptr) return;
             Graphics^ g = e->Graphics;
             g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
-            Pen^ dimPen = gcnew Pen(Color::FromArgb(110, 80, 80), 3.0f);
-            Pen^ hotPen = gcnew Pen(gold, 4.0f);
+
+            Pen^ dimPen = gcnew Pen(Color::FromArgb(90, 66, 66), 3.0f);
+            Pen^ trailPen = gcnew Pen(Color::FromArgb(190, 140, 105), 4.0f);
+            Pen^ nextPen = gcnew Pen(gold, 4.0f);
+            nextPen->DashStyle = Drawing2D::DashStyle::Dash;
+            Drawing::Font^ smallFont = gcnew Drawing::Font(L"Segoe UI", 9, FontStyle::Bold);
+            Drawing::Font^ nodeFont = gcnew Drawing::Font(L"Segoe UI", 8.5f, FontStyle::Bold);
+            SolidBrush^ mutedBrush = gcnew SolidBrush(muted);
+            StringFormat^ center = gcnew StringFormat();
+            center->Alignment = StringAlignment::Center;
+            center->LineAlignment = StringAlignment::Center;
+
+            // 層數編號
+            for (int f = 0; f < CardDuel::GameMap::Floors; ++f)
+                g->DrawString((f + 1).ToString(), smallFont, mutedBrush,
+                    RectangleF(196.0f, (float)(FloorY(f) - 10), 28.0f, 20.0f), center);
+
+            // 連線：已走過=亮棕色，目前可前進=金色虛線，其餘=暗色
             for each (CardDuel::MapNode ^ n in gameMap->Nodes)
                 for each (CardDuel::MapNode ^ nx in n->Next) {
-                    bool hot = (n == currentNode) || (n->Visited && nx->Visited);
-                    g->DrawLine(hot ? hotPen : dimPen, NodeCenter(n), NodeCenter(nx));
+                    Pen^ pen = dimPen;
+                    if (n->Visited && nx->Visited) pen = trailPen;
+                    else if (n == currentNode) pen = nextPen;
+                    g->DrawLine(pen, NodeCenter(n), NodeCenter(nx));
                 }
-            delete dimPen;
-            delete hotPen;
+
+            // 節點
+            for each (CardDuel::MapNode ^ n in gameMap->Nodes) {
+                Point c = NodeCenter(n);
+                int r = NodeRadius(n);
+                bool sel = IsSelectable(n);
+                bool cur = (n == currentNode);
+                bool hov = (n == hoverNode);
+                Rectangle rc = Rectangle(c.X - r, c.Y - r, 2 * r, 2 * r);
+
+                if (sel && !cur) {
+                    int pad = hov ? 9 : 6;
+                    Pen^ glow = gcnew Pen(Color::FromArgb(hov ? 240 : 150, gold), 3.0f);
+                    g->DrawEllipse(glow, c.X - r - pad, c.Y - r - pad, 2 * (r + pad), 2 * (r + pad));
+                    delete glow;
+                }
+
+                Color fill, border, textColor;
+                if (cur) {
+                    fill = gold; border = Color::White; textColor = Color::FromArgb(28, 28, 32);
+                }
+                else if (n->Visited) {
+                    fill = Color::FromArgb(55, 56, 62); border = Color::FromArgb(95, 97, 106);
+                    textColor = Color::FromArgb(150, 152, 160);
+                }
+                else if (sel) {
+                    fill = NodeFill(n->Type); border = NodeAccent(n->Type); textColor = NodeAccent(n->Type);
+                }
+                else {
+                    fill = panel; border = Color::FromArgb(100, 72, 72); textColor = muted;
+                }
+
+                SolidBrush^ fb = gcnew SolidBrush(fill);
+                g->FillEllipse(fb, rc);
+                delete fb;
+                Pen^ bp = gcnew Pen(border, cur ? 4.0f : 3.0f);
+                g->DrawEllipse(bp, rc);
+                delete bp;
+
+                SolidBrush^ tb = gcnew SolidBrush(textColor);
+                String^ label = (n->Visited && !cur) ? L"\u2713" : Tr(NodeKey(n->Type));
+                g->DrawString(label, nodeFont, tb,
+                    RectangleF((float)rc.X, (float)rc.Y, (float)rc.Width, (float)rc.Height), center);
+                delete tb;
+            }
+
+            // 圖例（右側）
+            array<CardDuel::MapNodeType>^ legend = gcnew array<CardDuel::MapNodeType>{
+                CardDuel::MapNodeType::Battle, CardDuel::MapNodeType::Elite,
+                    CardDuel::MapNodeType::Rest, CardDuel::MapNodeType::Boss };
+            int lx = this->ClientSize.Width - 170;
+            for (int i = 0; i < legend->Length; ++i) {
+                int ly = 150 + i * 34;
+                SolidBrush^ fb = gcnew SolidBrush(NodeFill(legend[i]));
+                Pen^ bp = gcnew Pen(NodeAccent(legend[i]), 2.0f);
+                g->FillEllipse(fb, lx, ly, 20, 20);
+                g->DrawEllipse(bp, lx, ly, 20, 20);
+                delete fb; delete bp;
+                g->DrawString(Tr(NodeKey(legend[i])), smallFont, mutedBrush, (float)(lx + 30), (float)(ly + 2));
+            }
+
+            delete dimPen; delete trailPen; delete nextPen;
+            delete smallFont; delete nodeFont; delete mutedBrush; delete center;
+        }
+
+
+        void ResetInventory()
+        {
+            Array::Clear(playerItemCounts, 0, playerItemCounts->Length);
+            playerItemCounts[3] = 1;   // 詛咒匕首
+            playerItemCounts[4] = 1;   // 護盾
+            playerItemCounts[5] = 1;   // 生命藥水
         }
 
         void StartRun()
         {
-            runHp = 3;
+            runHp = MaxHp;
+            ResetInventory();
             currentNode = nullptr;
+            hoverNode = nullptr;
             gameMap = CardDuel::GameMap::Generate(rng);
-            RebuildMapButtons();
-            mapStatusLabel->Text = L"";
+            mapStatusLabel->Text = Tr(L"map.hint");
             ShowMapScreen();
         }
 
@@ -288,34 +459,22 @@ namespace CppCLRWinFormsProject {
             resultPanel->Visible = false;
             itemBoxPanel->Visible = false;
             initialCompositionPanel->Visible = false;
+            rewardPanel->Visible = false;
+            if (mapStatusLabel->Text->Length == 0) mapStatusLabel->Text = Tr(L"map.hint");
             RefreshMap();
             mapPanel->Visible = true;
             mapPanel->BringToFront();
             settingsPanel->BringToFront();
         }
 
-        void OnMapNodeClick(Object^ sender, EventArgs^ e)
+        void StartBattle(CardDuel::MapNode^ node)
         {
-            CardDuel::MapNode^ node = safe_cast<CardDuel::MapNode^>(safe_cast<Button^>(sender)->Tag);
-            if (!IsSelectable(node)) return;
-            currentNode = node;
-            node->Visited = true;
-
-            if (node->Type == CardDuel::MapNodeType::Rest) {
-                int before = runHp;
-                runHp = Math::Min(3, runHp + RestHeal);
-                mapStatusLabel->Text = String::Format(Tr(L"map.rest.healed"), runHp - before);
-                RefreshMap();
-                return;
-            }
-            mapStatusLabel->Text = L"";
-            mapPanel->Visible = false;
-            StartBattle(node->Type == CardDuel::MapNodeType::Boss);
-        }
-
-        void StartBattle(bool boss)
-        {
-            difficulty = boss ? 2 : runDifficulty;   // Boss 固定困難
+            if (node->Type == CardDuel::MapNodeType::Boss)
+                difficulty = 2;
+            else if (node->Type == CardDuel::MapNodeType::Elite)
+                difficulty = Math::Min(2, runDifficulty + 1);
+            else
+                difficulty = Math::Min(2, runDifficulty + (node->Floor >= 5 ? 1 : 0));
             StartNewGame();
             ResetBoardDisplay();
             ShowInitialCompositionScreen();
@@ -323,22 +482,23 @@ namespace CppCLRWinFormsProject {
 
         void OnResultContinue(Object^ sender, EventArgs^ e)
         {
-            runHp = playerHp;       // 帶著剩餘 HP 回地圖
-            ShowMapScreen();
+            runHp = playerHp;
+            resultPanel->Visible = false;
+            ShowRewardScreen();
         }
 
         // ------------------------------------------------------------------
         // Game setup
         // ------------------------------------------------------------------
-        
+
         void InitializeGame()
         {
-            runHp = 3;
+            runHp = MaxHp;
             runDifficulty = 0;
             playerHand = gcnew List<CardType>();
             cpuHand = gcnew List<CardType>();
             discardPile = gcnew List<CardType>();
-            playerItems = gcnew array<bool>(8);
+            playerItemCounts = gcnew array<int>(8);
             cpuItems = gcnew array<bool>(8);
             playerHistory = gcnew array<int>(3);
             usedDeckCounts = gcnew array<int>(3);
@@ -349,15 +509,22 @@ namespace CppCLRWinFormsProject {
             roundNote = L"";
             itemKeys = gcnew array<String^>{
                 L"magnifier", L"crystalball", L"cardcutter", L"dagger",
-                L"shield", L"potion", L"transformer", L"exchanger"
+                    L"shield", L"potion", L"transformer", L"exchanger"
             };
+            itemAssetFiles = gcnew array<String^>{
+                L"item_magnifying_glass.png", L"item_crystal_ball.png",
+                    L"item_card_cutter.png", L"item_cursed_dagger.png",
+                    L"item_shield.png", L"item_health_potion.png",
+                    L"item_transformer.png", L"item_exchanger.png"
+            };
+            ResetInventory();
             StartNewGame();
         }
 
         void StartNewGame()
         {
             playerHp = runHp;
-            cpuHp = 3;
+            cpuHp = MaxHp;
             roundNumber = 1;
             selectedCardIndex = -1;
             playerShield = cpuShield = 0;
@@ -369,7 +536,6 @@ namespace CppCLRWinFormsProject {
             playerUsedItemThisRound = cpuUsedItemThisRound = false;
             crystalBallActive = false;
             roundNote = L"";
-            Array::Clear(playerItems, 0, playerItems->Length);
             Array::Clear(cpuItems, 0, cpuItems->Length);
             // The CPU never peeks at hidden cards, so it cannot use these two items.
             cpuItems[0] = true;
@@ -542,6 +708,8 @@ namespace CppCLRWinFormsProject {
                     itemToolTip->SetToolTip(itemButtons[i], ItemName(i) + L"\r\n" + ItemDesc(i));
             if (!roundAwaitingContinue && !gameOver && resultLabel != nullptr && selectedCardIndex < 0)
                 resultLabel->Text = L"";
+            if (rewardPanel != nullptr && rewardPanel->Visible) RefreshRewardText();
+            if (mapPanel != nullptr && gameMap != nullptr) RefreshMap();
             UpdateInterface();
         }
 
@@ -556,6 +724,84 @@ namespace CppCLRWinFormsProject {
         // ------------------------------------------------------------------
         // UI construction
         // ------------------------------------------------------------------
+        void BuildRewardScreen()
+        {
+            rewardPanel = gcnew Panel();
+            rewardPanel->Size = Drawing::Size(520, 380);
+            rewardPanel->Location = Point(
+                (this->ClientSize.Width - rewardPanel->Width) / 2,
+                (this->ClientSize.Height - rewardPanel->Height) / 2);
+            rewardPanel->BackColor = Color::FromArgb(30, 32, 42);
+            rewardPanel->BorderStyle = BorderStyle::FixedSingle;
+
+            Label^ title = MakeLabel(L"", 30, 24, 460, 42, 22, gold, true);
+            RegisterLocalizedKey(title, L"reward.title");
+            title->TextAlign = ContentAlignment::MiddleCenter;
+
+            Label^ hint = MakeLabel(L"", 30, 76, 460, 26, 11, muted, true);
+            RegisterLocalizedKey(hint, L"reward.found");
+            hint->TextAlign = ContentAlignment::MiddleCenter;
+
+            rewardIconLabel = MakeLabel(L"", 220, 114, 80, 80, 10, Color::White, false);
+            rewardIconLabel->ImageAlign = ContentAlignment::MiddleCenter;
+
+            rewardNameLabel = MakeLabel(L"", 30, 204, 460, 30, 14, gold, true);
+            rewardNameLabel->TextAlign = ContentAlignment::MiddleCenter;
+
+            rewardDescLabel = MakeLabel(L"", 40, 238, 440, 52, 11, Color::White, false);
+            rewardDescLabel->TextAlign = ContentAlignment::MiddleCenter;
+
+            Button^ take = MakeButton(L"", 60, 308, 190, 46, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalizedKey(take, L"reward.take");
+            take->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
+            take->Click += gcnew EventHandler(this, &Form1::OnRewardTake);
+
+            Button^ skip = MakeButton(L"", 270, 308, 190, 46, panel2, Color::White);
+            RegisterLocalizedKey(skip, L"reward.skip");
+            skip->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
+            skip->Click += gcnew EventHandler(this, &Form1::OnRewardSkip);
+
+            rewardPanel->Controls->Add(title);
+            rewardPanel->Controls->Add(hint);
+            rewardPanel->Controls->Add(rewardIconLabel);
+            rewardPanel->Controls->Add(rewardNameLabel);
+            rewardPanel->Controls->Add(rewardDescLabel);
+            rewardPanel->Controls->Add(take);
+            rewardPanel->Controls->Add(skip);
+            rewardPanel->Visible = false;
+            this->Controls->Add(rewardPanel);
+        }
+
+        void RefreshRewardText()
+        {
+            rewardNameLabel->Text = ItemName(rewardItem);
+            rewardDescLabel->Text = ItemDesc(rewardItem);
+        }
+
+        void ShowRewardScreen()
+        {
+            rewardItem = rng->Next(8);
+            Image^ old = rewardIconLabel->Image;
+            rewardIconLabel->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssetFiles[rewardItem], 80, 80);
+            if (old != nullptr) delete old;
+            RefreshRewardText();
+            rewardPanel->Visible = true;
+            rewardPanel->BringToFront();
+            settingsPanel->BringToFront();
+        }
+
+        void OnRewardTake(Object^ sender, EventArgs^ e)
+        {
+            ++playerItemCounts[rewardItem];
+            rewardPanel->Visible = false;
+            ShowMapScreen();
+        }
+
+        void OnRewardSkip(Object^ sender, EventArgs^ e)
+        {
+            rewardPanel->Visible = false;
+            ShowMapScreen();
+        }
         void BuildInterface()
         {
             this->SuspendLayout();
@@ -573,6 +819,9 @@ namespace CppCLRWinFormsProject {
             RegisterLocalizedKey(settingsButton, L"ui.settings");
             settingsButton->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
             this->Controls->Add(settingsButton);
+            battleInfoLabel = MakeLabel(L"", 150, 20, 820, 30, 12, gold, true);
+            battleInfoLabel->TextAlign = ContentAlignment::MiddleCenter;
+            this->Controls->Add(battleInfoLabel);
 
             // ===== LEFT: arena (22,62)-(722,482) =====
             Panel^ arena = MakePanel(22, 62, 700, 420);
@@ -616,6 +865,20 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(statusLabel);
             this->Controls->Add(playerCardDisplay);
             this->Controls->Add(playerHpLabel);
+
+            playerHpBar = gcnew BufferedPanel();
+            playerHpBar->Location = Point(42, 466);
+            playerHpBar->Size = Drawing::Size(280, 10);
+            playerHpBar->BackColor = panel;
+            playerHpBar->Paint += gcnew PaintEventHandler(this, &Form1::DrawHpBar);
+            this->Controls->Add(playerHpBar);
+
+            cpuHpBar = gcnew BufferedPanel();
+            cpuHpBar->Location = Point(510, 102);
+            cpuHpBar->Size = Drawing::Size(190, 10);
+            cpuHpBar->BackColor = panel;
+            cpuHpBar->Paint += gcnew PaintEventHandler(this, &Form1::DrawHpBar);
+            this->Controls->Add(cpuHpBar);
 
             // ===== LEFT: hand (y 498-636) =====
             Label^ handTitle = MakeLabel(L"", 28, 498, 450, 22, 10, muted, true);
@@ -697,12 +960,7 @@ namespace CppCLRWinFormsProject {
             itemToolTip->InitialDelay = 350;
             itemToolTip->ReshowDelay = 100;
             itemToolTip->AutoPopDelay = 12000;
-            array<String^>^ itemAssets = gcnew array<String^>{
-                L"item_magnifying_glass.png", L"item_crystal_ball.png",
-                    L"item_card_cutter.png", L"item_cursed_dagger.png",
-                    L"item_shield.png", L"item_health_potion.png",
-                    L"item_transformer.png", L"item_exchanger.png"
-            };
+            array<String^>^ itemAssets = itemAssetFiles;
             for (int i = 0; i < 8; ++i) {
                 int col = i % 2;
                 int row = i / 2;
@@ -730,6 +988,7 @@ namespace CppCLRWinFormsProject {
             this->KeyDown += gcnew KeyEventHandler(this, &Form1::OnFormKeyDown);
             BuildSettingsScreen();
             BuildResultScreen();
+            BuildRewardScreen();
             BuildInitialCompositionScreen();
             BuildDifficultyScreen();
             BuildMapScreen();
@@ -878,6 +1137,7 @@ namespace CppCLRWinFormsProject {
             if (difficultyPanel != nullptr) difficultyPanel->Visible = false;
             if (initialCompositionPanel != nullptr) initialCompositionPanel->Visible = false;
             if (mapPanel != nullptr) mapPanel->Visible = false;
+            if (rewardPanel != nullptr) rewardPanel->Visible = false;
             homePanel->Visible = true;
             homePanel->BringToFront();
         }
@@ -1159,7 +1419,7 @@ namespace CppCLRWinFormsProject {
             }
 
             String^ view = L"";
-            for each (array<int>^ entry in usedCardHistory) {
+            for each (array<int> ^ entry in usedCardHistory) {
                 if (entry[1] < 0)
                     view += Tr(L"ui.round.marker") + L"\r\n";
                 else
@@ -1177,9 +1437,17 @@ namespace CppCLRWinFormsProject {
         {
             if (playerHpLabel == nullptr) return;
             UpdateDeckTracker();
-            playerHpLabel->Text = String::Format(Tr(L"ui.hp.player"), playerHp);
-            cpuHpLabel->Text = String::Format(Tr(L"ui.hp.cpu"), cpuHp);
+            playerHpLabel->Text = String::Format(Tr(L"ui.hp.player"), playerHp, MaxHp);
+            cpuHpLabel->Text = String::Format(Tr(L"ui.hp.cpu"), cpuHp, MaxHp);
             roundLabel->Text = String::Format(Tr(L"ui.round"), roundNumber);
+            if (playerHpBar != nullptr) playerHpBar->Invalidate();
+            if (cpuHpBar != nullptr) cpuHpBar->Invalidate();
+            if (battleInfoLabel != nullptr && currentNode != nullptr) {
+                String^ diffKey = difficulty == 0 ? L"ui.easy" : (difficulty == 1 ? L"ui.normal" : L"ui.hard");
+                battleInfoLabel->Text = String::Format(L"{0}  \u00B7  {1}  \u00B7  {2}",
+                    String::Format(Tr(L"map.floor"), currentNode->Floor + 1, CardDuel::GameMap::Floors),
+                    Tr(NodeKey(currentNode->Type)), Tr(diffKey));
+            }
             if (cpuHandFanPanel != nullptr) cpuHandFanPanel->Invalidate();
 
             for (int i = 0; i < handButtons->Length; ++i) {
@@ -1216,11 +1484,12 @@ namespace CppCLRWinFormsProject {
             itemBoxButton->Enabled = canUseItem;
             itemBoxButton->Text = playerUsedItemThisRound ? Tr(L"ui.item.used") : Tr(L"ui.item.box");
             for (int i = 0; i < itemButtons->Length; ++i) {
-                bool used = playerItems[i];
-                itemButtons[i]->Enabled = canUseItem && !used;
-                itemButtons[i]->BackColor = used ? Color::FromArgb(55, 56, 62) : panel2;
-                itemButtons[i]->ForeColor = used ? Color::FromArgb(115, 117, 126) : Color::White;
-                itemButtons[i]->Text = (used ? Tr(L"ui.used.tag") : L"") + ItemName(i);
+                int count = playerItemCounts[i];
+                bool none = count <= 0;
+                itemButtons[i]->Enabled = canUseItem && !none;
+                itemButtons[i]->BackColor = none ? Color::FromArgb(55, 56, 62) : panel2;
+                itemButtons[i]->ForeColor = none ? Color::FromArgb(115, 117, 126) : Color::White;
+                itemButtons[i]->Text = String::Format(L"{0}  x{1}", ItemName(i), count);
             }
             if (!canUseItem) itemBoxPanel->Visible = false;
             if (gameOver) ShowEndGameScreen();
@@ -1289,8 +1558,8 @@ namespace CppCLRWinFormsProject {
             if (gameOver || roundAwaitingContinue || playerUsedItemThisRound) return;
             Button^ button = safe_cast<Button^>(sender);
             int item = safe_cast<int>(button->Tag);
-            if (playerItems[item]) return;
-            if (item == 5 && playerHp >= 3) {
+            if (playerItemCounts[item] <= 0) return;
+            if (item == 5 && playerHp >= MaxHp) {
                 statusLabel->Text = Tr(L"msg.hp.full");
                 return;
             }
@@ -1304,7 +1573,7 @@ namespace CppCLRWinFormsProject {
             ClearCardImage(cpuCardDisplay);
             resultLabel->Text = L"";
             resultLabel->ForeColor = gold;
-            playerItems[item] = true;
+            --playerItemCounts[item];
             playerUsedItemThisRound = true;
             String^ message = L"";
             switch (item) {
@@ -1336,7 +1605,7 @@ namespace CppCLRWinFormsProject {
                 message = Tr(L"msg.shield");
                 break;
             case 5:
-                playerHp = Math::Min(3, playerHp + 1);
+                playerHp = Math::Min(MaxHp, playerHp + 1);
                 message = Tr(L"msg.potion");
                 break;
             case 6: {
@@ -1499,7 +1768,7 @@ namespace CppCLRWinFormsProject {
             if (!cpuItems[2] && playerHand->Count > 1) options->Add(2);
             if (!cpuItems[3]) options->Add(3);
             if (!cpuItems[4]) options->Add(4);
-            if (!cpuItems[5] && cpuHp < 3) options->Add(5);
+            if (!cpuItems[5] && cpuHp < MaxHp) options->Add(5);
             if (!cpuItems[6] && cpuHand->Count > 0) options->Add(6);
             if (!cpuItems[7] && playerHand->Count > 1 && cpuHand->Count > 0) options->Add(7);
             if (options->Count == 0) return;
@@ -1529,7 +1798,7 @@ namespace CppCLRWinFormsProject {
                 cpuShield = 1;
                 break;
             case 5:
-                cpuHp = Math::Min(3, cpuHp + 1);
+                cpuHp = Math::Min(MaxHp, cpuHp + 1);
                 break;
             case 6: {
                 int i = rng->Next(cpuHand->Count);
