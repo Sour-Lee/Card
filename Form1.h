@@ -30,6 +30,7 @@ namespace CppCLRWinFormsProject {
             panel2 = Color::FromArgb(67, 39, 39); gold = Color::FromArgb(226, 177, 112);
             muted = Color::FromArgb(205, 169, 139);
             LoadCardImages();
+            LoadEnemyImages();
             InitializeGame();
             BuildInterface();
             BuildHomeScreen();
@@ -46,6 +47,9 @@ namespace CppCLRWinFormsProject {
                     if (cardImages[i] != nullptr) delete cardImages[i];
             if (cardBackImage != nullptr) delete cardBackImage;
             if (fanBackImage != nullptr) delete fanBackImage;
+            if (enemyImages != nullptr)
+                for (int i = 0; i < enemyImages->Length; ++i)
+                    if (enemyImages[i] != nullptr) delete enemyImages[i];
         }
 
     private:
@@ -87,6 +91,8 @@ namespace CppCLRWinFormsProject {
         array<Bitmap^>^ cardImages;
         Bitmap^ cardBackImage;
         Bitmap^ fanBackImage;
+        array<Bitmap^>^ enemyImages;
+        Label^ cpuEnemyDisplay;
 
         Label^ playerHpLabel;
         Label^ cpuHpLabel;
@@ -128,6 +134,7 @@ namespace CppCLRWinFormsProject {
         Button^ resultAgainButton;
         Button^ resultContinueButton;
         int runHp;
+        int enemySpriteIndex;
         int runDifficulty;
         literal int RestHeal = 2;
         array<String^>^ itemAssetFiles;
@@ -475,6 +482,11 @@ namespace CppCLRWinFormsProject {
                 difficulty = Math::Min(2, runDifficulty + 1);
             else
                 difficulty = Math::Min(2, runDifficulty + (node->Floor >= 5 ? 1 : 0));
+            if (node->Type == CardDuel::MapNodeType::Boss) enemySpriteIndex = 3;
+            else if (node->Type == CardDuel::MapNodeType::Elite) enemySpriteIndex = 2;
+            else enemySpriteIndex = rng->Next(2);
+            if (cpuEnemyDisplay != nullptr && enemyImages != nullptr && enemyImages[enemySpriteIndex] != nullptr)
+                cpuEnemyDisplay->Image = enemyImages[enemySpriteIndex];
             StartNewGame();
             ResetBoardDisplay();
             ShowInitialCompositionScreen();
@@ -598,9 +610,17 @@ namespace CppCLRWinFormsProject {
             String^ path = AssetPath(relativePath);
             if (!System::IO::File::Exists(path))
                 return nullptr;
-            Image^ source = Image::FromFile(path);
-            Bitmap^ copy = gcnew Bitmap(source);
-            delete source;
+            Image^ source = nullptr;
+            Bitmap^ copy = nullptr;
+            try {
+                source = Image::FromFile(path);
+                copy = gcnew Bitmap(source);
+            }
+            catch (Exception^) {
+                if (source != nullptr) delete source;
+                return nullptr;
+            }
+            if (source != nullptr) delete source;
             return copy;
         }
 
@@ -627,6 +647,26 @@ namespace CppCLRWinFormsProject {
             cardImages[2] = LoadScaledAsset(L"Assets\\Cards\\card_scissors.png", 75, 105);
             cardBackImage = LoadScaledAsset(L"Assets\\Cards\\card_back.png", 75, 105);
             fanBackImage = LoadScaledAsset(L"Assets\\Cards\\card_back.png", 56, 82);
+        }
+
+        void LoadEnemyImages()
+        {
+            enemyImages = gcnew array<Bitmap^>(4);
+            Bitmap^ sheet = LoadAsset(L"Assets\\Enemies\\enemy_idle_sheet.png");
+            if (sheet == nullptr) return;
+
+            // 2x2 sprite sheet: green slime, blue slime, red imp, purple imp.
+            for (int i = 0; i < enemyImages->Length; ++i) {
+                Bitmap^ sprite = gcnew Bitmap(64, 64);
+                Graphics^ g = Graphics::FromImage(sprite);
+                g->InterpolationMode = Drawing2D::InterpolationMode::NearestNeighbor;
+                g->PixelOffsetMode = Drawing2D::PixelOffsetMode::Half;
+                Rectangle sourceRect((i % 2) * 64, (i / 2) * 64, 64, 64);
+                g->DrawImage(sheet, Rectangle(0, 0, 64, 64), sourceRect, GraphicsUnit::Pixel);
+                delete g;
+                enemyImages[i] = sprite;
+            }
+            delete sheet;
         }
 
         void ShowCardBackImage(Label^ display)
@@ -912,9 +952,17 @@ namespace CppCLRWinFormsProject {
             portraitCaption->TextAlign = ContentAlignment::MiddleCenter;
             this->Controls->Add(portraitCaption);
 
+            cpuEnemyDisplay = MakeLabel(L"", 760, 98, 64, 112, 9, Color::White, false);
+            cpuEnemyDisplay->BackColor = portraitColor;
+            cpuEnemyDisplay->ImageAlign = ContentAlignment::MiddleCenter;
+            cpuEnemyDisplay->TextAlign = ContentAlignment::MiddleCenter;
+            if (enemyImages != nullptr && enemyImages[0] != nullptr)
+                cpuEnemyDisplay->Image = enemyImages[0];
+            this->Controls->Add(cpuEnemyDisplay);
+
             cpuHandFanPanel = gcnew Panel();
-            cpuHandFanPanel->Location = Point(758, 94);
-            cpuHandFanPanel->Size = Drawing::Size(326, 132);
+            cpuHandFanPanel->Location = Point(824, 94);
+            cpuHandFanPanel->Size = Drawing::Size(260, 132);
             cpuHandFanPanel->BackColor = portraitColor;
             cpuHandFanPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawCpuHandFan);
             this->Controls->Add(cpuHandFanPanel);
@@ -1486,7 +1534,7 @@ namespace CppCLRWinFormsProject {
             for (int i = 0; i < itemButtons->Length; ++i) {
                 int count = playerItemCounts[i];
                 bool none = count <= 0;
-                itemButtons[i]->Enabled = canUseItem && !none;
+                itemButtons[i]->Enabled = canUseItem && !none && !(i == 1 && cpuHand->Count <= 1);
                 itemButtons[i]->BackColor = none ? Color::FromArgb(55, 56, 62) : panel2;
                 itemButtons[i]->ForeColor = none ? Color::FromArgb(115, 117, 126) : Color::White;
                 itemButtons[i]->Text = String::Format(L"{0}  x{1}", ItemName(i), count);
@@ -1563,6 +1611,7 @@ namespace CppCLRWinFormsProject {
                 statusLabel->Text = Tr(L"msg.hp.full");
                 return;
             }
+            if (item == 1 && cpuHand->Count <= 1) return;
             if (item == 2 && cpuHand->Count == 0) return;
             if (item == 6 && playerHand->Count == 0) return;
             if (item == 7 && (playerHand->Count == 0 || cpuHand->Count == 0)) return;
