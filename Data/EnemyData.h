@@ -5,8 +5,6 @@ using namespace System::Collections::Generic;
 
 namespace CardDuel
 {
-    // Enemy appearance/category data only.
-    // Battle rules and HP are still controlled by the game system.
     public enum class EnemyRole
     {
         Normal,
@@ -17,21 +15,22 @@ namespace CardDuel
     public ref class EnemyData sealed
     {
     public:
-        EnemyData(String^ id, String^ displayName, EnemyRole role, int spriteIndex)
+        EnemyData(String^ id, String^ displayName, EnemyRole role, int spriteIndex, int maxHp)
         {
             Id = id;
             DisplayName = displayName;
             Role = role;
             SpriteIndex = spriteIndex;
+            MaxHp = maxHp;
         }
 
         property String^ Id;
         property String^ DisplayName;
         property EnemyRole Role;
         property int SpriteIndex;
+        property int MaxHp;
     };
 
-    // Central registry for all enemy definitions.
     // SpriteIndex maps to the 2x2 enemy sprite sheet:
     // 0 = green slime, 1 = blue slime, 2 = red imp, 3 = purple imp.
     public ref class EnemyDatabase abstract sealed
@@ -39,12 +38,12 @@ namespace CardDuel
     private:
         static List<EnemyData^>^ CreateAll()
         {
-            return gcnew List<EnemyData^>{
-                gcnew EnemyData(L"green_slime", L"Green Slime", EnemyRole::Normal, 0),
-                gcnew EnemyData(L"blue_slime", L"Blue Slime", EnemyRole::Normal, 1),
-                gcnew EnemyData(L"red_imp", L"Red Imp", EnemyRole::Elite, 2),
-                gcnew EnemyData(L"purple_imp", L"Purple Imp", EnemyRole::Boss, 3)
-            };
+            List<EnemyData^>^ list = gcnew List<EnemyData^>();
+            list->Add(gcnew EnemyData(L"green_slime", L"Green Slime", EnemyRole::Normal, 0, 3));
+            list->Add(gcnew EnemyData(L"blue_slime", L"Blue Slime", EnemyRole::Normal, 1, 5));
+            list->Add(gcnew EnemyData(L"red_imp", L"Red Imp", EnemyRole::Elite, 2, 14));
+            list->Add(gcnew EnemyData(L"purple_imp", L"Purple Imp", EnemyRole::Boss, 3, 20));
+            return list;
         }
 
     public:
