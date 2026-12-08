@@ -147,7 +147,6 @@ namespace CppCLRWinFormsProject {
         int rewardItem;
         literal int MaxHp = 10;
         CardDuel::MapNode^ hoverNode;
-        Label^ mapItemsLabel;
         Label^ battleInfoLabel;
         Panel^ playerHpBar;
         Panel^ cpuHpBar;
@@ -251,15 +250,19 @@ namespace CppCLRWinFormsProject {
             RegisterLocalizedKey(mapStatusLabel, L"map.hint");
             mapStatusLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            mapHpLabel = MakeLabel(L"", 30, 22, 240, 28, 13, Color::FromArgb(128, 218, 160), true);
-
-            mapItemsLabel = MakeLabel(L"", 22, 520, 180, 180, 9, muted, false);
-            mapItemsLabel->TextAlign = ContentAlignment::BottomLeft;
-
+            mapAvatarLabel = MakeLabel(L"", 28, 16, 48, 48, 12, gold, true);
+            mapAvatarLabel->BackColor = Color::FromArgb(43, 32, 52);
+            mapAvatarLabel->BorderStyle = BorderStyle::FixedSingle;
+            mapAvatarLabel->Paint += gcnew PaintEventHandler(this, &Form1::DrawWizardAvatar);
+            mapHpLabel = MakeLabel(L"", 86, 22, 220, 28, 13, Color::FromArgb(128, 218, 160), true);
+            mapBagButton = MakeButton(L"BAG", this->ClientSize.Width - 112, 16, 82, 48, panel2, gold);
+            mapBagButton->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
+            mapBagButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
             mapPanel->Controls->Add(title);
             mapPanel->Controls->Add(mapStatusLabel);
+            mapPanel->Controls->Add(mapAvatarLabel);
             mapPanel->Controls->Add(mapHpLabel);
-            mapPanel->Controls->Add(mapItemsLabel);
+            mapPanel->Controls->Add(mapBagButton);
             mapPanel->Visible = false;
             this->Controls->Add(mapPanel);
         }
@@ -326,11 +329,6 @@ namespace CppCLRWinFormsProject {
         void RefreshMap()
         {
             mapHpLabel->Text = String::Format(Tr(L"map.hp"), runHp, MaxHp);
-            String^ items = Tr(L"map.items") + L"\r\n";
-            for (int i = 0; i < 8; ++i)
-                if (playerItemCounts[i] > 0)
-                    items += String::Format(L"{0} x{1}", ItemName(i), playerItemCounts[i]) + L"\r\n";
-            mapItemsLabel->Text = items;
             mapPanel->Invalidate();
         }
 
@@ -387,11 +385,6 @@ namespace CppCLRWinFormsProject {
             StringFormat^ center = gcnew StringFormat();
             center->Alignment = StringAlignment::Center;
             center->LineAlignment = StringAlignment::Center;
-
-            // 層數編號
-            for (int f = 0; f < CardDuel::GameMap::Floors; ++f)
-                g->DrawString((f + 1).ToString(), smallFont, mutedBrush,
-                    RectangleF(196.0f, (float)(FloorY(f) - 10), 28.0f, 20.0f), center);
 
             // 連線：已走過=亮棕色，目前可前進=金色虛線，其餘=暗色
             for each (CardDuel::MapNode ^ n in gameMap->Nodes)
@@ -1015,8 +1008,8 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(battleLog);
 
             // ===== RIGHT: item box button, aligned with PLAY CARD row =====
-            itemBoxButton = MakeButton(L"", 744, 652, 354, 54, gold, Color::FromArgb(28, 28, 32));
-            itemBoxButton->Font = gcnew Drawing::Font(L"Segoe UI", 12, FontStyle::Bold);
+            itemBoxButton = MakeButton(L"BAG", 1042, 652, 56, 54, gold, Color::FromArgb(28, 28, 32));
+            itemBoxButton->Font = gcnew Drawing::Font(L"Segoe UI", 9, FontStyle::Bold);
             itemBoxButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
             this->Controls->Add(itemBoxButton);
 
@@ -1553,9 +1546,11 @@ namespace CppCLRWinFormsProject {
                     (roundAwaitingContinue || (selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count));
             }
 
-            bool canUseItem = !gameOver && !roundAwaitingContinue && !playerUsedItemThisRound;
-            itemBoxButton->Enabled = canUseItem;
-            itemBoxButton->Text = playerUsedItemThisRound ? Tr(L"ui.item.used") : Tr(L"ui.item.box");
+            bool canUseItem = !gameOver && !roundAwaitingContinue && !playerUsedItemThisRound &&
+                (mapPanel == nullptr || !mapPanel->Visible);
+            itemBoxButton->Enabled = !gameOver;
+            itemBoxButton->Text = L"BAG";
+            if (mapBagButton != nullptr) mapBagButton->Enabled = true;
             for (int i = 0; i < itemButtons->Length; ++i) {
                 int count = playerItemCounts[i];
                 bool none = count <= 0;
@@ -1564,8 +1559,7 @@ namespace CppCLRWinFormsProject {
                 itemButtons[i]->ForeColor = none ? Color::FromArgb(115, 117, 126) : Color::White;
                 itemButtons[i]->Text = String::Format(L"{0}  x{1}", ItemName(i), count);
             }
-            if (!canUseItem) itemBoxPanel->Visible = false;
-            if (gameOver) ShowEndGameScreen();
+            if (gameOver) { itemBoxPanel->Visible = false; ShowEndGameScreen(); }
         }
 
         // ------------------------------------------------------------------
@@ -1610,7 +1604,7 @@ namespace CppCLRWinFormsProject {
 
         void OnItemBoxClick(Object^ sender, EventArgs^ e)
         {
-            if (gameOver || roundAwaitingContinue || playerUsedItemThisRound) return;
+            if (gameOver) return;
             itemBoxPanel->Visible = !itemBoxPanel->Visible;
             if (itemBoxPanel->Visible) itemBoxPanel->BringToFront();
             UpdateInterface();
@@ -1629,7 +1623,8 @@ namespace CppCLRWinFormsProject {
 
         void OnItemClick(Object^ sender, EventArgs^ e)
         {
-            if (gameOver || roundAwaitingContinue || playerUsedItemThisRound) return;
+            if (gameOver || roundAwaitingContinue || playerUsedItemThisRound ||
+                (mapPanel != nullptr && mapPanel->Visible)) return;
             Button^ button = safe_cast<Button^>(sender);
             int item = safe_cast<int>(button->Tag);
             if (playerItemCounts[item] <= 0) return;
