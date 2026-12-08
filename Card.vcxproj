@@ -169,6 +169,9 @@
     <CopyFileToFolders Include="Assets\Items\*.png">
       <DestinationFolders>$(OutDir)Assets\Items</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="Assets\UI\*.png">
+      <DestinationFolders>$(OutDir)Assets\UI</DestinationFolders>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="Assets\Enemies\*.png">
       <DestinationFolders>$(OutDir)Assets\Enemies</DestinationFolders>
     </CopyFileToFolders>
