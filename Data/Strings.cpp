@@ -135,7 +135,6 @@ namespace CardDuel
         Add(L"result.lose",     L"你輸了…", L"You lose...");
 
         // ---- Map ----
-        Add(L"map.title", L"選擇前進的路線", L"Choose Your Path");
         Add(L"map.battle", L"戰鬥", L"Battle");
         Add(L"map.rest", L"休息", L"Rest");
         Add(L"map.elite", L"精英", L"Elite");
@@ -147,7 +146,6 @@ namespace CardDuel
         Add(L"reward.found", L"你發現了一個道具，要拿走嗎？", L"You found an item. Take it?");
         Add(L"reward.take", L"拿取", L"Take");
         Add(L"reward.skip", L"放棄", L"Skip");
-        Add(L"map.hint", L"點擊發亮的節點前進", L"Click a glowing node to advance");
         Add(L"map.items", L"持有道具", L"Items");
         Add(L"map.floor", L"第 {0} / {1} 層", L"Floor {0} / {1}");
     }

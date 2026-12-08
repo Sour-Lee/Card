@@ -32,7 +32,7 @@ namespace CppCLRWinFormsProject {
             LoadCardImages();
             LoadEnemyImages();
             wizardAvatarImage = LoadScaledAsset(L"Assets\\UI\\wizard_avatar.png", 48, 48);
-            inventoryBagImage = LoadScaledAsset(L"Assets\\UI\\inventory_bag.png", 40, 40);
+            inventoryBagImage = LoadScaledAsset(L"Assets\\UI\\inventory_bag.png", 96, 96);
             InitializeGame();
             BuildInterface();
             BuildHomeScreen();
@@ -220,9 +220,10 @@ namespace CppCLRWinFormsProject {
         Point NodeCenter(CardDuel::MapNode^ n)
         {
             int mid = this->ClientSize.Width / 2;
+            int spacing = Math::Min(120, Math::Max(72, (this->ClientSize.Width - 120) / 8));
             int cx = (n->Floor == CardDuel::GameMap::Floors - 1)
                 ? mid
-                : mid + (int)((n->Col - (CardDuel::GameMap::Cols - 1) / 2.0) * 150);
+                : mid + (int)((n->Col - (CardDuel::GameMap::Cols - 1) / 2.0) * spacing);
             return Point(cx, FloorY(n->Floor));
         }
 
@@ -248,12 +249,7 @@ namespace CppCLRWinFormsProject {
             mapPanel->MouseMove += gcnew MouseEventHandler(this, &Form1::OnMapMouseMove);
             mapPanel->MouseClick += gcnew MouseEventHandler(this, &Form1::OnMapMouseClick);
 
-            Label^ title = MakeLabel(L"", 120, 16, 880, 40, 20, gold, true);
-            RegisterLocalizedKey(title, L"map.title");
-            title->TextAlign = ContentAlignment::MiddleCenter;
-
             mapStatusLabel = MakeLabel(L"", 120, 58, 880, 24, 11, muted, true);
-            RegisterLocalizedKey(mapStatusLabel, L"map.hint");
             mapStatusLabel->TextAlign = ContentAlignment::MiddleCenter;
 
             mapAvatarLabel = MakeLabel(L"", 28, 16, 48, 48, 12, gold, true);
@@ -261,13 +257,15 @@ namespace CppCLRWinFormsProject {
             mapAvatarLabel->BorderStyle = BorderStyle::FixedSingle;
             mapAvatarLabel->Image = wizardAvatarImage;
             mapAvatarLabel->ImageAlign = ContentAlignment::MiddleCenter;
-            mapHpLabel = MakeLabel(L"", 86, 22, 220, 28, 13, Color::FromArgb(128, 218, 160), true);
+            mapHpLabel = MakeLabel(L"", 86, 18, 220, 36, 13, Color::FromArgb(128, 218, 160), true);
+            mapHpLabel->BackColor = panel2;
+            mapHpLabel->BorderStyle = BorderStyle::FixedSingle;
+            mapHpLabel->TextAlign = ContentAlignment::MiddleCenter;
             mapBagButton = MakeButton(L"", this->ClientSize.Width - 112, 16, 82, 48, panel2, gold);
             mapBagButton->Image = inventoryBagImage;
             mapBagButton->ImageAlign = ContentAlignment::MiddleCenter;
             mapBagButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
             if (itemToolTip != nullptr) itemToolTip->SetToolTip(mapBagButton, L"Inventory");
-            mapPanel->Controls->Add(title);
             mapPanel->Controls->Add(mapStatusLabel);
             mapPanel->Controls->Add(mapAvatarLabel);
             mapPanel->Controls->Add(mapHpLabel);
@@ -500,7 +498,7 @@ namespace CppCLRWinFormsProject {
             currentNode = nullptr;
             hoverNode = nullptr;
             gameMap = CardDuel::GameMap::Generate(rng);
-            mapStatusLabel->Text = Tr(L"map.hint");
+            mapStatusLabel->Text = L"";
             ShowMapScreen();
         }
 
@@ -510,7 +508,6 @@ namespace CppCLRWinFormsProject {
             itemBoxPanel->Visible = false;
             initialCompositionPanel->Visible = false;
             rewardPanel->Visible = false;
-            if (mapStatusLabel->Text->Length == 0) mapStatusLabel->Text = Tr(L"map.hint");
             RefreshMap();
             mapPanel->Visible = true;
             mapPanel->BringToFront();
