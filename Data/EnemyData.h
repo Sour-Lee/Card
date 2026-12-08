@@ -37,27 +37,26 @@ namespace CardDuel
     public ref class EnemyDatabase abstract sealed
     {
     private:
-        static EnemyData^ greenSlime = gcnew EnemyData(
-            L"green_slime", L"Green Slime", EnemyRole::Normal, 0);
-        static EnemyData^ blueSlime = gcnew EnemyData(
-            L"blue_slime", L"Blue Slime", EnemyRole::Normal, 1);
-        static EnemyData^ redImp = gcnew EnemyData(
-            L"red_imp", L"Red Imp", EnemyRole::Elite, 2);
-        static EnemyData^ purpleImp = gcnew EnemyData(
-            L"purple_imp", L"Purple Imp", EnemyRole::Boss, 3);
+        static List<EnemyData^>^ CreateAll()
+        {
+            return gcnew List<EnemyData^>{
+                gcnew EnemyData(L"green_slime", L"Green Slime", EnemyRole::Normal, 0),
+                gcnew EnemyData(L"blue_slime", L"Blue Slime", EnemyRole::Normal, 1),
+                gcnew EnemyData(L"red_imp", L"Red Imp", EnemyRole::Elite, 2),
+                gcnew EnemyData(L"purple_imp", L"Purple Imp", EnemyRole::Boss, 3)
+            };
+        }
 
     public:
         static List<EnemyData^>^ GetAll()
         {
-            return gcnew List<EnemyData^>{
-                greenSlime, blueSlime, redImp, purpleImp
-            };
+            return CreateAll();
         }
 
         static List<EnemyData^>^ GetByRole(EnemyRole role)
         {
             List<EnemyData^>^ result = gcnew List<EnemyData^>();
-            for each (EnemyData ^ enemy in GetAll())
+            for each (EnemyData ^ enemy in CreateAll())
                 if (enemy->Role == role)
                     result->Add(enemy);
             return result;
@@ -65,7 +64,7 @@ namespace CardDuel
 
         static EnemyData^ GetById(String^ id)
         {
-            for each (EnemyData ^ enemy in GetAll())
+            for each (EnemyData ^ enemy in CreateAll())
                 if (String::Equals(enemy->Id, id, StringComparison::OrdinalIgnoreCase))
                     return enemy;
             return nullptr;
@@ -82,12 +81,12 @@ namespace CardDuel
 
         static EnemyData^ GetElite()
         {
-            return redImp;
+            return GetById(L"red_imp");
         }
 
         static EnemyData^ GetBoss()
         {
-            return purpleImp;
+            return GetById(L"purple_imp");
         }
     };
 }
