@@ -175,6 +175,9 @@
     <CopyFileToFolders Include="Assets\Enemies\*.png">
       <DestinationFolders>$(OutDir)Assets\Enemies</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="Assets\Backgrounds\*.png">
+      <DestinationFolders>$(OutDir)Assets\Backgrounds</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
