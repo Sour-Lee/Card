@@ -130,6 +130,8 @@ namespace CppCLRWinFormsProject {
         CardDuel::MapNode^ currentNode;
         Panel^ mapPanel;
         Label^ mapHpLabel;
+        Label^ mapAvatarLabel;
+        Button^ mapBagButton;
         Label^ mapStatusLabel;
         Button^ resultAgainButton;
         Button^ resultContinueButton;
@@ -296,6 +298,29 @@ namespace CppCLRWinFormsProject {
             if (t == CardDuel::MapNodeType::Rest)  return Color::FromArgb(34, 66, 50);
             if (t == CardDuel::MapNodeType::Boss)  return Color::FromArgb(88, 66, 30);
             return panel2;
+        }
+
+        void DrawWizardAvatar(Object^ sender, PaintEventArgs^ e)
+        {
+            Graphics^ g = e->Graphics;
+            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+            int w = mapAvatarLabel->Width, h = mapAvatarLabel->Height;
+            SolidBrush^ bgBrush = gcnew SolidBrush(Color::FromArgb(43, 32, 52));
+            SolidBrush^ robeBrush = gcnew SolidBrush(Color::FromArgb(92, 63, 126));
+            SolidBrush^ skinBrush = gcnew SolidBrush(Color::FromArgb(226, 184, 145));
+            SolidBrush^ hatBrush = gcnew SolidBrush(Color::FromArgb(53, 42, 78));
+            SolidBrush^ trimBrush = gcnew SolidBrush(gold);
+            Pen^ trimPen = gcnew Pen(gold, 2.0f);
+            g->FillEllipse(bgBrush, 1, 1, w - 3, h - 3);
+            array<Point>^ robe = gcnew array<Point>{ Point(7, 43), Point(14, 28), Point(34, 28), Point(41, 43) };
+            g->FillPolygon(robeBrush, robe);
+            g->FillEllipse(skinBrush, 16, 15, 17, 19);
+            array<Point>^ hat = gcnew array<Point>{ Point(11, 19), Point(24, 2), Point(38, 20) };
+            g->FillPolygon(hatBrush, hat);
+            g->DrawLine(trimPen, 13, 19, 36, 19);
+            g->FillEllipse(trimBrush, 21, 22, 2, 2);
+            g->FillEllipse(trimBrush, 27, 22, 2, 2);
+            delete bgBrush; delete robeBrush; delete skinBrush; delete hatBrush; delete trimBrush; delete trimPen;
         }
 
         void RefreshMap()
@@ -1588,6 +1613,7 @@ namespace CppCLRWinFormsProject {
             if (gameOver || roundAwaitingContinue || playerUsedItemThisRound) return;
             itemBoxPanel->Visible = !itemBoxPanel->Visible;
             if (itemBoxPanel->Visible) itemBoxPanel->BringToFront();
+            UpdateInterface();
         }
 
         void OnItemBoxCloseClick(Object^ sender, EventArgs^ e)
