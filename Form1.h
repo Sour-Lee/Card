@@ -2,6 +2,7 @@
 
 #include "Data/Strings.h"
 #include "GameLogic/MapGenerator.h"
+#include "UI/StsControls.h"
 
 namespace CppCLRWinFormsProject {
 
@@ -33,7 +34,8 @@ namespace CppCLRWinFormsProject {
             LoadEnemyImages();
             dungeonBackgroundImage = LoadAsset(L"Assets\\Backgrounds\\dungeon_bg.png");
             battleTableImage = LoadAsset(L"Assets\\Backgrounds\\battle_table.png");
-            wizardAvatarImage = LoadScaledAsset(L"Assets\\UI\\wizard_avatar.png", 48, 48);
+            wizardAvatarImage = LoadScaledAsset(L"Assets\\UI\\wizard_avatar.png", 96, 96);
+            wizardBigImage = LoadScaledAsset(L"Assets\\UI\\wizard_avatar.png", 160, 160);
             inventoryBagImage = LoadScaledAsset(L"Assets\\UI\\inventory_bag.png", 96, 96);
             InitializeGame();
             BuildInterface();
@@ -45,13 +47,17 @@ namespace CppCLRWinFormsProject {
         ~Form1()
         {
             if (components) delete components;
-            // Cached card images are shared by many controls; release them once here.
+            // Cached images are shared by many controls; release them once here.
             if (cardImages != nullptr)
                 for (int i = 0; i < cardImages->Length; ++i)
                     if (cardImages[i] != nullptr) delete cardImages[i];
+            if (handCardImages != nullptr)
+                for (int i = 0; i < handCardImages->Length; ++i)
+                    if (handCardImages[i] != nullptr) delete handCardImages[i];
             if (cardBackImage != nullptr) delete cardBackImage;
             if (fanBackImage != nullptr) delete fanBackImage;
             if (wizardAvatarImage != nullptr) delete wizardAvatarImage;
+            if (wizardBigImage != nullptr) delete wizardBigImage;
             if (inventoryBagImage != nullptr) delete inventoryBagImage;
             if (dungeonBackgroundImage != nullptr) delete dungeonBackgroundImage;
             if (battleTableImage != nullptr) delete battleTableImage;
@@ -69,8 +75,8 @@ namespace CppCLRWinFormsProject {
         array<int>^ playerItemCounts;
         array<bool>^ cpuItems;
         array<String^>^ itemKeys;
-        array<Button^>^ handButtons;
-        array<Button^>^ itemButtons;
+        array<CardDuel::StsButton^>^ handButtons;
+        array<CardDuel::StsButton^>^ itemButtons;
 
         int playerHp;
         int cpuHp;
@@ -97,14 +103,17 @@ namespace CppCLRWinFormsProject {
 
         // Cached images (loaded once, never disposed per-control).
         array<Bitmap^>^ cardImages;
+        array<Bitmap^>^ handCardImages;
         Bitmap^ cardBackImage;
         Bitmap^ fanBackImage;
         array<Bitmap^>^ enemyImages;
         Bitmap^ wizardAvatarImage;
+        Bitmap^ wizardBigImage;
         Bitmap^ inventoryBagImage;
         Bitmap^ dungeonBackgroundImage;
         Bitmap^ battleTableImage;
         Label^ cpuEnemyDisplay;
+        Label^ playerAvatarDisplay;
 
         Label^ playerHpLabel;
         Label^ cpuHpLabel;
@@ -125,6 +134,8 @@ namespace CppCLRWinFormsProject {
         Button^ itemBoxCloseButton;
         Panel^ itemBoxPanel;
         ToolTip^ itemToolTip;
+        Panel^ topBar;
+        Panel^ arenaPanel;
 
         Color bg; Color panel; Color panel2; Color gold; Color muted;
         Panel^ homePanel;
@@ -147,6 +158,7 @@ namespace CppCLRWinFormsProject {
         Label^ mapHpLabel;
         Label^ mapAvatarLabel;
         Button^ mapBagButton;
+        Button^ mapSettingsButton;
         Label^ mapStatusLabel;
         Button^ resultAgainButton;
         Button^ resultContinueButton;
@@ -204,17 +216,89 @@ namespace CppCLRWinFormsProject {
             else roundNote = roundNote + L"  |  " + note;
         }
 
+        // ------------------------------------------------------------------
+        // Shared painting (Slay the Spire style)
+        // ------------------------------------------------------------------
+        void DrawTopBar(Object^ sender, PaintEventArgs^ e)
+        {
+            Control^ c = safe_cast<Control^>(sender);
+            Graphics^ g = e->Graphics;
+            int w = c->Width, h = c->Height;
+            if (w < 1 || h < 4) return;
+            Drawing2D::LinearGradientBrush^ b = gcnew Drawing2D::LinearGradientBrush(
+                Rectangle(0, 0, w, h), Color::FromArgb(74, 44, 46), Color::FromArgb(30, 20, 24),
+                Drawing2D::LinearGradientMode::Vertical);
+            g->FillRectangle(b, 0, 0, w, h);
+            delete b;
+            Pen^ dark = gcnew Pen(Color::FromArgb(10, 6, 8), 4.0f);
+            g->DrawLine(dark, 0, h - 2, w, h - 2);
+            delete dark;
+            Pen^ trim = gcnew Pen(gold, 2.0f);
+            g->DrawLine(trim, 0, h - 4, w, h - 4);
+            delete trim;
+        }
+
+        void DrawArena(Object^ sender, PaintEventArgs^ e)
+        {
+            Graphics^ g = e->Graphics;
+            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+            SolidBrush^ shadow = gcnew SolidBrush(Color::FromArgb(95, 0, 0, 0));
+            g->FillEllipse(shadow, 90, 330, 180, 28);
+            g->FillEllipse(shadow, 836, 330, 180, 28);
+            delete shadow;
+            Pen^ trim = gcnew Pen(Color::FromArgb(160, 226, 177, 112), 2.0f);
+            g->DrawLine(trim, 0, arenaPanel->Height - 2, arenaPanel->Width, arenaPanel->Height - 2);
+            delete trim;
+        }
+
         void DrawHpBar(Object^ sender, PaintEventArgs^ e)
         {
             Panel^ bar = safe_cast<Panel^>(sender);
             bool isPlayer = (bar == playerHpBar);
             int hp = isPlayer ? playerHp : cpuHp;
-            Color c = isPlayer ? Color::FromArgb(128, 218, 160) : Color::FromArgb(241, 115, 126);
-            SolidBrush^ on = gcnew SolidBrush(c);
-            int fillWidth = (int)(bar->Width * hp / (float)MaxHp);
-            if (fillWidth > 0)
-                e->Graphics->FillRectangle(on, 0, 0, fillWidth, bar->Height);
-            delete on;
+            Color c = isPlayer ? Color::FromArgb(110, 200, 140) : Color::FromArgb(222, 84, 96);
+            int w = bar->Width, h = bar->Height;
+            Graphics^ g = e->Graphics;
+            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+
+            RectangleF full(0.5f, 0.5f, (float)w - 2.0f, (float)h - 2.0f);
+            Drawing2D::GraphicsPath^ path = CardDuel::StsDraw::RoundRect(full, 7.0f);
+            SolidBrush^ back = gcnew SolidBrush(Color::FromArgb(36, 20, 24));
+            g->FillPath(back, path);
+            delete back;
+
+            int fillW = (int)((w - 3) * hp / (float)MaxHp);
+            if (fillW > 0) {
+                Drawing2D::GraphicsState^ st = g->Save();
+                g->SetClip(path);
+                RectangleF fr(1.0f, 1.0f, (float)fillW, (float)h - 3.0f);
+                Drawing2D::LinearGradientBrush^ gb = gcnew Drawing2D::LinearGradientBrush(fr,
+                    CardDuel::StsDraw::Scale(c, 1.3f), CardDuel::StsDraw::Scale(c, 0.7f),
+                    Drawing2D::LinearGradientMode::Vertical);
+                g->FillRectangle(gb, fr);
+                delete gb;
+                g->Restore(st);
+            }
+
+            Pen^ edge = gcnew Pen(Color::FromArgb(14, 8, 10), 2.0f);
+            g->DrawPath(edge, path);
+            delete edge;
+            Pen^ trim = gcnew Pen(Color::FromArgb(150, 226, 177, 112), 1.0f);
+            g->DrawPath(trim, path);
+            delete trim;
+            delete path;
+
+            Drawing::Font^ f = gcnew Drawing::Font(L"Segoe UI", 9.5f, FontStyle::Bold);
+            StringFormat^ sf = gcnew StringFormat();
+            sf->Alignment = StringAlignment::Center;
+            sf->LineAlignment = StringAlignment::Center;
+            String^ text = String::Format(L"{0} / {1}", hp, MaxHp);
+            RectangleF tr(0.0f, 0.0f, (float)w, (float)h);
+            SolidBrush^ sh = gcnew SolidBrush(Color::FromArgb(200, 0, 0, 0));
+            g->DrawString(text, f, sh, RectangleF(1.0f, 1.0f, (float)w, (float)h), sf);
+            SolidBrush^ wb = gcnew SolidBrush(Color::White);
+            g->DrawString(text, f, wb, tr, sf);
+            delete sh; delete wb; delete sf; delete f;
         }
 
         // ------------------------------------------------------------------
@@ -222,7 +306,7 @@ namespace CppCLRWinFormsProject {
         // ------------------------------------------------------------------
         literal int MapCanvasHeight = 1260;
         int FloorY(int floor) { return 1160 - floor * 110; }
-        int NodeSpacing() { return 80; }   // 原本最大 120，想再窄就調小（建議不低於 70）
+        int NodeSpacing() { return 80; }   // lower to make the map narrower (keep >= 70)
 
 
         Point NodeCenter(CardDuel::MapNode^ n)
@@ -250,56 +334,70 @@ namespace CppCLRWinFormsProject {
 
         void BuildMapScreen()
         {
+            Color parchment = Color::FromArgb(208, 183, 141);
+            int formW = this->ClientSize.Width;
+
             mapPanel = gcnew BufferedPanel();
             mapPanel->Dock = DockStyle::Fill;
-            mapPanel->BackColor = bg;
+            mapPanel->BackColor = parchment;
 
-            mapHeaderPanel = gcnew Panel();
+            mapHeaderPanel = gcnew BufferedPanel();
+            mapHeaderPanel->Size = Drawing::Size(formW, 60);   // set before anchoring children
             mapHeaderPanel->Dock = DockStyle::Top;
-            mapHeaderPanel->Height = 80;
-            mapHeaderPanel->BackColor = panel;
+            mapHeaderPanel->Height = 60;
+            mapHeaderPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawTopBar);
 
             mapViewport = gcnew Panel();
             mapViewport->Dock = DockStyle::Fill;
-            mapViewport->BackColor = bg;
+            mapViewport->BackColor = parchment;
             mapViewport->AutoScroll = true;
 
             mapCanvas = gcnew BufferedPanel();
             mapCanvas->Dock = DockStyle::Top;
             mapCanvas->Height = MapCanvasHeight;
-            mapCanvas->BackColor = bg;
-            mapCanvas->BackgroundImageLayout = ImageLayout::Stretch;
+            mapCanvas->BackColor = parchment;
             mapCanvas->Paint += gcnew PaintEventHandler(this, &Form1::DrawMap);
             mapCanvas->MouseMove += gcnew MouseEventHandler(this, &Form1::OnMapMouseMove);
             mapCanvas->MouseClick += gcnew MouseEventHandler(this, &Form1::OnMapMouseClick);
 
-            mapStatusLabel = MakeLabel(L"", 120, 52, 880, 24, 11, muted, true);
-            mapStatusLabel->TextAlign = ContentAlignment::MiddleCenter;
-
-            mapAvatarLabel = MakeLabel(L"", 24, 16, 48, 48, 12, gold, true);
+            mapAvatarLabel = MakeLabel(L"", 12, 6, 48, 48, 12, gold, true);
             mapAvatarLabel->BackColor = Color::FromArgb(43, 32, 52);
             mapAvatarLabel->BorderStyle = BorderStyle::FixedSingle;
             mapAvatarLabel->Image = wizardAvatarImage;
             mapAvatarLabel->ImageAlign = ContentAlignment::MiddleCenter;
-            mapHpLabel = MakeLabel(L"", 82, 18, 220, 36, 13, Color::FromArgb(128, 218, 160), true);
-            mapHpLabel->TextAlign = ContentAlignment::MiddleCenter;
-            mapBagButton = MakeButton(L"", this->ClientSize.Width - 112, 16, 82, 48, panel2, gold);
-            mapBagButton->Anchor = AnchorStyles::Top;
-            mapBagButton->Image = inventoryBagImage;
-            mapBagButton->ImageAlign = ContentAlignment::MiddleCenter;
-            mapBagButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
-            if (itemToolTip != nullptr) itemToolTip->SetToolTip(mapBagButton, L"Inventory");
-            mapHeaderPanel->Controls->Add(mapStatusLabel);
+
+            mapHpLabel = MakeLabel(L"", 72, 14, 220, 32, 13, Color::FromArgb(241, 115, 126), true);
+            mapHpLabel->TextAlign = ContentAlignment::MiddleLeft;
+
+            mapStatusLabel = MakeLabel(L"", 300, 14, 520, 32, 11, muted, true);
+            mapStatusLabel->TextAlign = ContentAlignment::MiddleCenter;
+
+            CardDuel::StsButton^ mapSettings = MakeButton(L"", formW - 190, 12, 100, 36, panel2, Color::White);
+            RegisterLocalizedKey(mapSettings, L"ui.settings");
+            mapSettings->Anchor = AnchorStyles::Top | AnchorStyles::Right;
+            mapSettings->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
+            mapSettingsButton = mapSettings;
+
+            CardDuel::StsButton^ bag = MakeButton(L"", formW - 80, 8, 64, 44, gold, Color::FromArgb(28, 28, 32));
+            bag->Image = inventoryBagImage;
+            bag->BagFallback = true;
+            bag->Anchor = AnchorStyles::Top | AnchorStyles::Right;
+            bag->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
+            mapBagButton = bag;
+            if (itemToolTip != nullptr) itemToolTip->SetToolTip(mapBagButton, Tr(L"ui.item.box"));
+
             mapHeaderPanel->Controls->Add(mapAvatarLabel);
             mapHeaderPanel->Controls->Add(mapHpLabel);
+            mapHeaderPanel->Controls->Add(mapStatusLabel);
+            mapHeaderPanel->Controls->Add(mapSettingsButton);
             mapHeaderPanel->Controls->Add(mapBagButton);
-            mapBagButton->BringToFront();
             mapViewport->Controls->Add(mapCanvas);
             mapPanel->Controls->Add(mapViewport);
             mapPanel->Controls->Add(mapHeaderPanel);
             mapPanel->Visible = false;
             this->Controls->Add(mapPanel);
         }
+
         bool IsSelectable(CardDuel::MapNode^ n)
         {
             if (currentNode == nullptr) return n->Floor == 0;
@@ -319,64 +417,75 @@ namespace CppCLRWinFormsProject {
             return nullptr;
         }
 
-        Color NodeAccent(CardDuel::MapNodeType t)
+        // Ink colour of the node icon on the parchment.
+        Color NodeInk(CardDuel::MapNodeType t)
         {
-            if (t == CardDuel::MapNodeType::Elite) return Color::FromArgb(241, 115, 126);
-            if (t == CardDuel::MapNodeType::Rest)  return Color::FromArgb(128, 218, 160);
-            if (t == CardDuel::MapNodeType::Boss)  return gold;
-            return Color::White;
+            if (t == CardDuel::MapNodeType::Elite) return Color::FromArgb(172, 34, 34);
+            if (t == CardDuel::MapNodeType::Rest)  return Color::FromArgb(214, 112, 30);
+            if (t == CardDuel::MapNodeType::Boss)  return Color::FromArgb(120, 20, 24);
+            return Color::FromArgb(62, 42, 30);
         }
 
-        Color NodeFill(CardDuel::MapNodeType t)
+        // Vector node icons: crossed swords, skull, campfire, horned skull.
+        void DrawNodeIcon(Graphics^ g, CardDuel::MapNodeType t, float cx, float cy, float s, Color ink, Color hole)
         {
-            if (t == CardDuel::MapNodeType::Elite) return Color::FromArgb(84, 36, 42);
-            if (t == CardDuel::MapNodeType::Rest)  return Color::FromArgb(34, 66, 50);
-            if (t == CardDuel::MapNodeType::Boss)  return Color::FromArgb(88, 66, 30);
-            return panel2;
-        }
+            Pen^ pen = gcnew Pen(ink, Math::Max(2.0f, s * 0.14f));
+            pen->StartCap = Drawing2D::LineCap::Round;
+            pen->EndCap = Drawing2D::LineCap::Round;
+            SolidBrush^ br = gcnew SolidBrush(ink);
+            SolidBrush^ hb = gcnew SolidBrush(hole);
 
-        void DrawBagIcon(Object^ sender, PaintEventArgs^ e)
-        {
-            Graphics^ g = e->Graphics;
-            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
-            Control^ control = safe_cast<Control^>(sender);
-            int cx = control->Width / 2, cy = control->Height / 2;
-            Pen^ pen = gcnew Pen(gold, 2.5f);
-            SolidBrush^ fill = gcnew SolidBrush(Color::FromArgb(65, 43, 48));
-            Rectangle bag(cx - 12, cy - 8, 24, 21);
-            g->FillRectangle(fill, bag);
-            g->DrawRectangle(pen, bag);
-            g->DrawArc(pen, cx - 7, cy - 17, 14, 17, 180, 180);
-            g->DrawLine(pen, cx - 4, cy - 1, cx + 4, cy - 1);
-            delete pen; delete fill;
-        }
-
-        void DrawWizardAvatar(Object^ sender, PaintEventArgs^ e)
-        {
-            Graphics^ g = e->Graphics;
-            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
-            int w = mapAvatarLabel->Width, h = mapAvatarLabel->Height;
-            SolidBrush^ bgBrush = gcnew SolidBrush(Color::FromArgb(43, 32, 52));
-            SolidBrush^ robeBrush = gcnew SolidBrush(Color::FromArgb(92, 63, 126));
-            SolidBrush^ skinBrush = gcnew SolidBrush(Color::FromArgb(226, 184, 145));
-            SolidBrush^ hatBrush = gcnew SolidBrush(Color::FromArgb(53, 42, 78));
-            SolidBrush^ trimBrush = gcnew SolidBrush(gold);
-            Pen^ trimPen = gcnew Pen(gold, 2.0f);
-            g->FillEllipse(bgBrush, 1, 1, w - 3, h - 3);
-            array<Point>^ robe = gcnew array<Point>{ Point(7, 43), Point(14, 28), Point(34, 28), Point(41, 43) };
-            g->FillPolygon(robeBrush, robe);
-            g->FillEllipse(skinBrush, 16, 15, 17, 19);
-            array<Point>^ hat = gcnew array<Point>{ Point(11, 19), Point(24, 2), Point(38, 20) };
-            g->FillPolygon(hatBrush, hat);
-            g->DrawLine(trimPen, 13, 19, 36, 19);
-            g->FillEllipse(trimBrush, 21, 22, 2, 2);
-            g->FillEllipse(trimBrush, 27, 22, 2, 2);
-            delete bgBrush; delete robeBrush; delete skinBrush; delete hatBrush; delete trimBrush; delete trimPen;
+            if (t == CardDuel::MapNodeType::Battle) {
+                g->DrawLine(pen, cx - 0.6f * s, cy - 0.6f * s, cx + 0.5f * s, cy + 0.5f * s);
+                g->DrawLine(pen, cx + 0.6f * s, cy - 0.6f * s, cx - 0.5f * s, cy + 0.5f * s);
+                g->DrawLine(pen, cx, cy + 0.5f * s, cx + 0.5f * s, cy);
+                g->DrawLine(pen, cx, cy + 0.5f * s, cx - 0.5f * s, cy);
+            }
+            else if (t == CardDuel::MapNodeType::Rest) {
+                array<PointF>^ flame = gcnew array<PointF>{
+                    PointF(cx, cy - 0.7f * s), PointF(cx + 0.38f * s, cy - 0.1f * s),
+                        PointF(cx + 0.32f * s, cy + 0.3f * s), PointF(cx, cy + 0.45f * s),
+                        PointF(cx - 0.32f * s, cy + 0.3f * s), PointF(cx - 0.38f * s, cy - 0.1f * s) };
+                g->FillClosedCurve(br, flame);
+                SolidBrush^ core = gcnew SolidBrush(hole);
+                array<PointF>^ inner = gcnew array<PointF>{
+                    PointF(cx, cy - 0.2f * s), PointF(cx + 0.16f * s, cy + 0.1f * s),
+                        PointF(cx, cy + 0.32f * s), PointF(cx - 0.16f * s, cy + 0.1f * s) };
+                g->FillClosedCurve(core, inner);
+                delete core;
+                g->DrawLine(pen, cx - 0.55f * s, cy + 0.65f * s, cx + 0.5f * s, cy + 0.5f * s);
+                g->DrawLine(pen, cx + 0.55f * s, cy + 0.65f * s, cx - 0.5f * s, cy + 0.5f * s);
+            }
+            else {
+                // Elite and Boss: skull (Boss also gets horns)
+                if (t == CardDuel::MapNodeType::Boss) {
+                    g->DrawLine(pen, cx - 0.5f * s, cy - 0.45f * s, cx - 0.88f * s, cy - 0.95f * s);
+                    g->DrawLine(pen, cx + 0.5f * s, cy - 0.45f * s, cx + 0.88f * s, cy - 0.95f * s);
+                }
+                g->FillEllipse(br, cx - 0.55f * s, cy - 0.7f * s, 1.1f * s, 1.0f * s);
+                g->FillRectangle(br, cx - 0.3f * s, cy + 0.1f * s, 0.6f * s, 0.5f * s);
+                g->FillEllipse(hb, cx - 0.36f * s, cy - 0.32f * s, 0.28f * s, 0.32f * s);
+                g->FillEllipse(hb, cx + 0.08f * s, cy - 0.32f * s, 0.28f * s, 0.32f * s);
+                Pen^ teeth = gcnew Pen(hole, Math::Max(1.0f, s * 0.07f));
+                g->DrawLine(teeth, cx - 0.1f * s, cy + 0.32f * s, cx - 0.1f * s, cy + 0.6f * s);
+                g->DrawLine(teeth, cx + 0.1f * s, cy + 0.32f * s, cx + 0.1f * s, cy + 0.6f * s);
+                delete teeth;
+            }
+            delete pen; delete br; delete hb;
         }
 
         void RefreshMap()
         {
-            mapHpLabel->Text = String::Format(Tr(L"map.hp"), runHp, MaxHp);
+            mapHpLabel->Text = L"\u2665 " + String::Format(Tr(L"map.hp"), runHp, MaxHp);
+            mapCanvas->Invalidate();
+        }
+
+        void ScrollMapToCurrent()
+        {
+            int focusFloor = currentNode == nullptr ? 0 : currentNode->Floor;
+            int viewH = mapViewport->ClientSize.Height;
+            int targetY = FloorY(focusFloor) - (int)(viewH * 0.65);
+            mapViewport->AutoScrollPosition = Point(0, Math::Max(0, targetY));
             mapCanvas->Invalidate();
         }
 
@@ -404,6 +513,7 @@ namespace CppCLRWinFormsProject {
             node->Visited = true;
             hoverNode = nullptr;
             mapCanvas->Cursor = Cursors::Default;
+            itemBoxPanel->Visible = false;
 
             if (node->Type == CardDuel::MapNodeType::Rest) {
                 int before = runHp;
@@ -422,19 +532,44 @@ namespace CppCLRWinFormsProject {
             if (gameMap == nullptr) return;
             Graphics^ g = e->Graphics;
             g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+            int W = mapCanvas->ClientSize.Width, H = mapCanvas->ClientSize.Height;
+            if (W < 10 || H < 10) return;
 
-            Pen^ dimPen = gcnew Pen(Color::FromArgb(90, 66, 66), 3.0f);
-            Pen^ trailPen = gcnew Pen(Color::FromArgb(190, 140, 105), 4.0f);
-            Pen^ nextPen = gcnew Pen(gold, 4.0f);
+            // Parchment scroll with darkened edges.
+            SolidBrush^ paper = gcnew SolidBrush(Color::FromArgb(208, 183, 141));
+            g->FillRectangle(paper, 0, 0, W, H);
+            delete paper;
+            int edge = 150;
+            Color shade = Color::FromArgb(0, 64, 42, 26);
+            Color shadeOn = Color::FromArgb(170, 64, 42, 26);
+            Drawing2D::LinearGradientBrush^ lb = gcnew Drawing2D::LinearGradientBrush(
+                Rectangle(0, 0, edge, H), shadeOn, shade, Drawing2D::LinearGradientMode::Horizontal);
+            g->FillRectangle(lb, 0, 0, edge, H);
+            delete lb;
+            Drawing2D::LinearGradientBrush^ rb = gcnew Drawing2D::LinearGradientBrush(
+                Rectangle(W - edge, 0, edge, H), shade, shadeOn, Drawing2D::LinearGradientMode::Horizontal);
+            g->FillRectangle(rb, W - edge, 0, edge, H);
+            delete rb;
+            Drawing2D::LinearGradientBrush^ tb = gcnew Drawing2D::LinearGradientBrush(
+                Rectangle(0, 0, W, 120), shadeOn, shade, Drawing2D::LinearGradientMode::Vertical);
+            g->FillRectangle(tb, 0, 0, W, 120);
+            delete tb;
+            Drawing2D::LinearGradientBrush^ bb = gcnew Drawing2D::LinearGradientBrush(
+                Rectangle(0, H - 120, W, 120), shade, shadeOn, Drawing2D::LinearGradientMode::Vertical);
+            g->FillRectangle(bb, 0, H - 120, W, 120);
+            delete bb;
+
+            Pen^ dimPen = gcnew Pen(Color::FromArgb(170, 92, 66, 42), 4.0f);
+            dimPen->DashPattern = gcnew array<float>{ 0.6f, 1.6f };
+            dimPen->DashCap = Drawing2D::DashCap::Round;
+            Pen^ trailPen = gcnew Pen(Color::FromArgb(235, 70, 45, 28), 5.0f);
+            Pen^ nextPen = gcnew Pen(Color::FromArgb(255, 196, 92, 30), 5.0f);
             nextPen->DashStyle = Drawing2D::DashStyle::Dash;
-            Drawing::Font^ smallFont = gcnew Drawing::Font(L"Segoe UI", 9, FontStyle::Bold);
-            Drawing::Font^ nodeFont = gcnew Drawing::Font(L"Segoe UI", 8.5f, FontStyle::Bold);
-            SolidBrush^ mutedBrush = gcnew SolidBrush(muted);
-            StringFormat^ center = gcnew StringFormat();
-            center->Alignment = StringAlignment::Center;
-            center->LineAlignment = StringAlignment::Center;
+            Drawing::Font^ smallFont = gcnew Drawing::Font(L"Segoe UI", 9.5f, FontStyle::Bold);
+            SolidBrush^ inkBrush = gcnew SolidBrush(Color::FromArgb(62, 42, 30));
+            Color ink = Color::FromArgb(62, 42, 30);
 
-            // 連線：已走過=亮棕色，目前可前進=金色虛線，其餘=暗色
+            // Paths: walked = solid ink, reachable = orange dashes, others = dotted.
             for each (CardDuel::MapNode ^ n in gameMap->Nodes)
                 for each (CardDuel::MapNode ^ nx in n->Next) {
                     Pen^ pen = dimPen;
@@ -443,7 +578,7 @@ namespace CppCLRWinFormsProject {
                     g->DrawLine(pen, NodeCenter(n), NodeCenter(nx));
                 }
 
-            // 節點
+            // Nodes
             for each (CardDuel::MapNode ^ n in gameMap->Nodes) {
                 Point c = NodeCenter(n);
                 int r = NodeRadius(n);
@@ -453,67 +588,72 @@ namespace CppCLRWinFormsProject {
                 Rectangle rc = Rectangle(c.X - r, c.Y - r, 2 * r, 2 * r);
 
                 if (sel && !cur) {
-                    int pad = hov ? 9 : 6;
-                    Pen^ glow = gcnew Pen(Color::FromArgb(hov ? 240 : 150, gold), 3.0f);
+                    int pad = hov ? 10 : 7;
+                    Pen^ glow = gcnew Pen(Color::FromArgb(hov ? 255 : 170, 214, 110, 30), 3.0f);
                     g->DrawEllipse(glow, c.X - r - pad, c.Y - r - pad, 2 * (r + pad), 2 * (r + pad));
                     delete glow;
                 }
 
-                Color fill, border, textColor;
-                if (cur) {
-                    fill = gold; border = Color::White; textColor = Color::FromArgb(28, 28, 32);
-                }
-                else if (n->Visited) {
-                    fill = Color::FromArgb(55, 56, 62); border = Color::FromArgb(95, 97, 106);
-                    textColor = Color::FromArgb(150, 152, 160);
-                }
-                else if (sel) {
-                    fill = NodeFill(n->Type); border = NodeAccent(n->Type); textColor = NodeAccent(n->Type);
-                }
-                else {
-                    fill = panel; border = Color::FromArgb(100, 72, 72); textColor = muted;
-                }
+                Color fill, border;
+                float bw = 3.0f;
+                if (cur) { fill = Color::FromArgb(240, 192, 84); border = ink; bw = 4.0f; }
+                else if (n->Visited) { fill = Color::FromArgb(176, 152, 116); border = Color::FromArgb(120, 98, 72); }
+                else if (sel) { fill = Color::FromArgb(238, 214, 172); border = ink; bw = 4.0f; }
+                else { fill = Color::FromArgb(222, 198, 158); border = Color::FromArgb(110, 84, 58); }
 
                 SolidBrush^ fb = gcnew SolidBrush(fill);
                 g->FillEllipse(fb, rc);
                 delete fb;
-                Pen^ bp = gcnew Pen(border, cur ? 4.0f : 3.0f);
+                Pen^ bp = gcnew Pen(border, bw);
                 g->DrawEllipse(bp, rc);
                 delete bp;
 
-                SolidBrush^ tb = gcnew SolidBrush(textColor);
-                String^ label = (n->Visited && !cur) ? L"\u2713" : Tr(NodeKey(n->Type));
-                g->DrawString(label, nodeFont, tb,
-                    RectangleF((float)rc.X, (float)rc.Y, (float)rc.Width, (float)rc.Height), center);
-                delete tb;
+                float s = r * 0.62f;
+                if (n->Visited && !cur) {
+                    Pen^ check = gcnew Pen(Color::FromArgb(110, 88, 62), 4.0f);
+                    check->StartCap = Drawing2D::LineCap::Round;
+                    check->EndCap = Drawing2D::LineCap::Round;
+                    array<PointF>^ pts = gcnew array<PointF>{
+                        PointF(c.X - 0.45f * s, c.Y), PointF(c.X - 0.1f * s, c.Y + 0.4f * s),
+                            PointF(c.X + 0.55f * s, c.Y - 0.4f * s) };
+                    g->DrawLines(check, pts);
+                    delete check;
+                }
+                else {
+                    Color iconInk = cur ? ink : NodeInk(n->Type);
+                    DrawNodeIcon(g, n->Type, (float)c.X, (float)c.Y, s, iconInk, fill);
+                }
             }
 
-            // 圖例（右側）
+            // Legend (bottom-left, visible when the map opens at floor 1)
             array<CardDuel::MapNodeType>^ legend = gcnew array<CardDuel::MapNodeType>{
                 CardDuel::MapNodeType::Battle, CardDuel::MapNodeType::Elite,
                     CardDuel::MapNodeType::Rest, CardDuel::MapNodeType::Boss };
-            int lx = mapCanvas->ClientSize.Width / 2 + 3 * NodeSpacing();
+            int lx = 60;
+            int ly0 = FloorY(0) - 70;
             for (int i = 0; i < legend->Length; ++i) {
-                int ly = 150 + i * 34;
-                SolidBrush^ fb = gcnew SolidBrush(NodeFill(legend[i]));
-                Pen^ bp = gcnew Pen(NodeAccent(legend[i]), 2.0f);
-                g->FillEllipse(fb, lx, ly, 20, 20);
-                g->DrawEllipse(bp, lx, ly, 20, 20);
+                int cy = ly0 + i * 36;
+                Color lf = Color::FromArgb(238, 214, 172);
+                SolidBrush^ fb = gcnew SolidBrush(lf);
+                Pen^ bp = gcnew Pen(ink, 2.5f);
+                g->FillEllipse(fb, lx - 15, cy - 15, 30, 30);
+                g->DrawEllipse(bp, lx - 15, cy - 15, 30, 30);
                 delete fb; delete bp;
-                g->DrawString(Tr(NodeKey(legend[i])), smallFont, mutedBrush, (float)(lx + 30), (float)(ly + 2));
+                DrawNodeIcon(g, legend[i], (float)lx, (float)cy, 10.0f, NodeInk(legend[i]), lf);
+                g->DrawString(Tr(NodeKey(legend[i])), smallFont, inkBrush, (float)(lx + 26), (float)(cy - 9));
             }
 
             delete dimPen; delete trailPen; delete nextPen;
-            delete smallFont; delete nodeFont; delete mutedBrush; delete center;
+            delete smallFont; delete inkBrush;
         }
 
 
         void ResetInventory()
         {
             Array::Clear(playerItemCounts, 0, playerItemCounts->Length);
-            playerItemCounts[3] = 1;   // 詛咒匕首
-            playerItemCounts[4] = 1;   // 護盾
-            playerItemCounts[5] = 1;   // 生命藥水
+            playerItemCounts[3] = 1;   // Cursed Dagger
+            playerItemCounts[4] = 1;   // Shield
+            playerItemCounts[5] = 1;   // Health Potion
         }
 
         void StartRun()
@@ -537,6 +677,7 @@ namespace CppCLRWinFormsProject {
             mapPanel->Visible = true;
             mapPanel->BringToFront();
             settingsPanel->BringToFront();
+            ScrollMapToCurrent();
         }
 
         void StartBattle(CardDuel::MapNode^ node)
@@ -710,6 +851,11 @@ namespace CppCLRWinFormsProject {
             cardImages[0] = LoadScaledAsset(L"Assets\\Cards\\card_rock.png", 75, 105);
             cardImages[1] = LoadScaledAsset(L"Assets\\Cards\\card_paper.png", 75, 105);
             cardImages[2] = LoadScaledAsset(L"Assets\\Cards\\card_scissors.png", 75, 105);
+            // Larger copies for the hand, so cards read well at the bottom of the screen.
+            handCardImages = gcnew array<Bitmap^>(3);
+            handCardImages[0] = LoadScaledAsset(L"Assets\\Cards\\card_rock.png", 96, 134);
+            handCardImages[1] = LoadScaledAsset(L"Assets\\Cards\\card_paper.png", 96, 134);
+            handCardImages[2] = LoadScaledAsset(L"Assets\\Cards\\card_scissors.png", 96, 134);
             cardBackImage = LoadScaledAsset(L"Assets\\Cards\\card_back.png", 75, 105);
             fanBackImage = LoadScaledAsset(L"Assets\\Cards\\card_back.png", 56, 82);
         }
@@ -720,14 +866,14 @@ namespace CppCLRWinFormsProject {
             Bitmap^ sheet = LoadAsset(L"Assets\\Enemies\\enemy_idle_sheet.png");
             if (sheet == nullptr) return;
 
-            // 2x2 sprite sheet: green slime, blue slime, red imp, purple imp.
+            // 2x2 sprite sheet: green slime, blue slime, red imp, purple imp. Drawn large.
             for (int i = 0; i < enemyImages->Length; ++i) {
-                Bitmap^ sprite = gcnew Bitmap(64, 64);
+                Bitmap^ sprite = gcnew Bitmap(176, 176);
                 Graphics^ g = Graphics::FromImage(sprite);
                 g->InterpolationMode = Drawing2D::InterpolationMode::NearestNeighbor;
                 g->PixelOffsetMode = Drawing2D::PixelOffsetMode::Half;
                 Rectangle sourceRect((i % 2) * 64, (i / 2) * 64, 64, 64);
-                g->DrawImage(sheet, Rectangle(0, 0, 64, 64), sourceRect, GraphicsUnit::Pixel);
+                g->DrawImage(sheet, Rectangle(0, 0, 176, 176), sourceRect, GraphicsUnit::Pixel);
                 delete g;
                 enemyImages[i] = sprite;
             }
@@ -775,7 +921,7 @@ namespace CppCLRWinFormsProject {
                     ? 0.0f
                     : -maxAngle + (2.0f * maxAngle * i / (count - 1));
                 float offset = (i - (count - 1) / 2.0f) * 50.0f;
-                float y = 64.0f + Math::Abs(angle) * 0.2f;
+                float y = 56.0f + Math::Abs(angle) * 0.2f;
                 Drawing2D::GraphicsState^ state = g->Save();
                 float x = cpuHandFanPanel->Width / 2.0f + offset;
                 g->TranslateTransform(x, y);
@@ -808,6 +954,10 @@ namespace CppCLRWinFormsProject {
             FillDifficultyItems(settingsDifficultyBox);
             FillDifficultyItems(startDifficultyBox);
 
+            if (itemToolTip != nullptr) {
+                if (itemBoxButton != nullptr) itemToolTip->SetToolTip(itemBoxButton, Tr(L"ui.item.box"));
+                if (mapBagButton != nullptr) itemToolTip->SetToolTip(mapBagButton, Tr(L"ui.item.box"));
+            }
             if (itemButtons != nullptr && itemToolTip != nullptr)
                 for (int i = 0; i < itemButtons->Length; ++i)
                     itemToolTip->SetToolTip(itemButtons[i], ItemName(i) + L"\r\n" + ItemDesc(i));
@@ -829,15 +979,19 @@ namespace CppCLRWinFormsProject {
         // ------------------------------------------------------------------
         // UI construction
         // ------------------------------------------------------------------
+        CardDuel::StsPanel^ MakeModal(int w, int h)
+        {
+            CardDuel::StsPanel^ p = gcnew CardDuel::StsPanel();
+            p->Size = Drawing::Size(w, h);
+            p->Location = Point((this->ClientSize.Width - w) / 2, (this->ClientSize.Height - h) / 2);
+            p->Fill = Color::FromArgb(250, 33, 22, 28);
+            p->Radius = 12.0f;
+            return p;
+        }
+
         void BuildRewardScreen()
         {
-            rewardPanel = gcnew Panel();
-            rewardPanel->Size = Drawing::Size(520, 380);
-            rewardPanel->Location = Point(
-                (this->ClientSize.Width - rewardPanel->Width) / 2,
-                (this->ClientSize.Height - rewardPanel->Height) / 2);
-            rewardPanel->BackColor = Color::FromArgb(30, 32, 42);
-            rewardPanel->BorderStyle = BorderStyle::FixedSingle;
+            rewardPanel = MakeModal(520, 380);
 
             Label^ title = MakeLabel(L"", 30, 24, 460, 42, 22, gold, true);
             RegisterLocalizedKey(title, L"reward.title");
@@ -907,6 +1061,7 @@ namespace CppCLRWinFormsProject {
             rewardPanel->Visible = false;
             ShowMapScreen();
         }
+
         void BuildInterface()
         {
             this->SuspendLayout();
@@ -917,80 +1072,139 @@ namespace CppCLRWinFormsProject {
             this->BackColor = bg;
             this->ForeColor = Color::White;
             this->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Regular);
+            int formW = this->ClientSize.Width;
 
-            Color portraitColor = Color::FromArgb(43, 27, 31);
+            itemToolTip = gcnew ToolTip();
+            itemToolTip->InitialDelay = 350;
+            itemToolTip->ReshowDelay = 100;
+            itemToolTip->AutoPopDelay = 12000;
 
-            settingsButton = MakeButton(L"", 22, 18, 112, 34, panel2, Color::White);
-            RegisterLocalizedKey(settingsButton, L"ui.settings");
-            settingsButton->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
-            this->Controls->Add(settingsButton);
-            battleInfoLabel = MakeLabel(L"", 150, 20, 820, 30, 12, gold, true);
+            // ===== TOP BAR =====
+            topBar = gcnew BufferedPanel();
+            topBar->Location = Point(0, 0);
+            topBar->Size = Drawing::Size(formW, 60);
+            topBar->Paint += gcnew PaintEventHandler(this, &Form1::DrawTopBar);
+            this->Controls->Add(topBar);
+
+            Label^ battleAvatar = MakeLabel(L"", 12, 6, 48, 48, 10, Color::White, false);
+            battleAvatar->BackColor = Color::FromArgb(43, 32, 52);
+            battleAvatar->BorderStyle = BorderStyle::FixedSingle;
+            battleAvatar->Image = wizardAvatarImage;
+            battleAvatar->ImageAlign = ContentAlignment::MiddleCenter;
+            topBar->Controls->Add(battleAvatar);
+
+            battleInfoLabel = MakeLabel(L"", 80, 14, 840, 32, 12, gold, true);
             battleInfoLabel->TextAlign = ContentAlignment::MiddleCenter;
-            this->Controls->Add(battleInfoLabel);
+            topBar->Controls->Add(battleInfoLabel);
 
-            // ===== LEFT: arena (22,62)-(722,482) =====
-            // 所有場上元件都是 arena 的子控制項（座標為相對座標），
-            // 透明的 Label 才會透出桌面圖，而不是一塊色塊。
-            Panel^ arena = gcnew BufferedPanel();
-            arena->Location = Point(22, 62);
-            arena->Size = Drawing::Size(700, 420);
-            arena->BorderStyle = BorderStyle::FixedSingle;
-            arena->BackColor = bg;
-            arena->BackgroundImage = battleTableImage;
-            arena->BackgroundImageLayout = ImageLayout::Stretch;
-            this->Controls->Add(arena);
+            CardDuel::StsButton^ settingsBtn = MakeButton(L"", formW - 190, 12, 100, 36, panel2, Color::White);
+            RegisterLocalizedKey(settingsBtn, L"ui.settings");
+            settingsBtn->Anchor = AnchorStyles::Top | AnchorStyles::Right;
+            settingsBtn->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
+            settingsButton = settingsBtn;
+            topBar->Controls->Add(settingsButton);
 
-            roundLabel = MakeLabel(L"", 265, 10, 170, 28, 13, gold, true);
+            CardDuel::StsButton^ bagBtn = MakeButton(L"", formW - 80, 8, 64, 44, gold, Color::FromArgb(28, 28, 32));
+            bagBtn->Image = inventoryBagImage;
+            bagBtn->BagFallback = true;
+            bagBtn->Anchor = AnchorStyles::Top | AnchorStyles::Right;
+            bagBtn->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
+            itemBoxButton = bagBtn;
+            itemToolTip->SetToolTip(itemBoxButton, Tr(L"ui.item.box"));
+            topBar->Controls->Add(itemBoxButton);
+
+            // ===== STAGE (arena) =====
+            // Everything on the stage is a child of the arena so transparent labels show the table art.
+            arenaPanel = gcnew BufferedPanel();
+            arenaPanel->Location = Point(0, 60);
+            arenaPanel->Size = Drawing::Size(formW, 476);
+            arenaPanel->BackColor = bg;
+            arenaPanel->BackgroundImage = battleTableImage;
+            arenaPanel->BackgroundImageLayout = ImageLayout::Stretch;
+            arenaPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawArena);
+            this->Controls->Add(arenaPanel);
+
+            roundLabel = MakeLabel(L"", 460, 8, 200, 28, 13, gold, true);
             roundLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            cpuHpLabel = MakeLabel(L"", 488, 10, 190, 28, 14, Color::FromArgb(241, 115, 126), true);
+            // Opponent: hand fan on top, sprite, name and HP bar below.
+            cpuHandFanPanel = gcnew Panel();
+            cpuHandFanPanel->Location = Point(775, 4);
+            cpuHandFanPanel->Size = Drawing::Size(330, 120);
+            cpuHandFanPanel->BackColor = Color::Transparent;
+            cpuHandFanPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawCpuHandFan);
+
+            cpuEnemyDisplay = MakeLabel(L"", 816, 140, 200, 200, 9, Color::White, false);
+            cpuEnemyDisplay->ImageAlign = ContentAlignment::MiddleCenter;
+            cpuEnemyDisplay->TextAlign = ContentAlignment::MiddleCenter;
+            if (enemyImages != nullptr && enemyImages[0] != nullptr)
+                cpuEnemyDisplay->Image = enemyImages[0];
+
+            cpuHpLabel = MakeLabel(L"", 806, 356, 220, 22, 11, Color::FromArgb(241, 115, 126), true);
+            cpuHpLabel->TextAlign = ContentAlignment::MiddleCenter;
 
             cpuHpBar = gcnew BufferedPanel();
-            cpuHpBar->Location = Point(488, 40);
-            cpuHpBar->Size = Drawing::Size(190, 10);
-            cpuHpBar->BackColor = panel;
+            cpuHpBar->Location = Point(806, 382);
+            cpuHpBar->Size = Drawing::Size(220, 22);
+            cpuHpBar->BackColor = Color::Transparent;
             cpuHpBar->Paint += gcnew PaintEventHandler(this, &Form1::DrawHpBar);
 
-            cpuCardDisplay = MakeLabel(L"", 312, 56, 75, 105, 12, Color::White, true);
-            cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
-            cpuCardDisplay->Visible = false;
+            // Player on the left.
+            playerAvatarDisplay = MakeLabel(L"", 80, 140, 200, 200, 9, Color::White, false);
+            playerAvatarDisplay->ImageAlign = ContentAlignment::MiddleCenter;
+            playerAvatarDisplay->Image = wizardBigImage;
 
-            resultLabel = MakeLabel(L"", 90, 170, 520, 28, 12, gold, true);
+            playerHpLabel = MakeLabel(L"", 80, 356, 200, 22, 11, Color::FromArgb(128, 218, 160), true);
+            playerHpLabel->TextAlign = ContentAlignment::MiddleCenter;
+
+            playerHpBar = gcnew BufferedPanel();
+            playerHpBar->Location = Point(80, 382);
+            playerHpBar->Size = Drawing::Size(200, 22);
+            playerHpBar->BackColor = Color::Transparent;
+            playerHpBar->Paint += gcnew PaintEventHandler(this, &Form1::DrawHpBar);
+
+            // Centre: result text and the two played cards.
+            resultLabel = MakeLabel(L"", 300, 40, 460, 32, 12, gold, true);
             resultLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            // 次要訊息：加高成 40，長訊息可換行，不會被切掉或壓到下面的牌
-            statusLabel = MakeLabel(L"", 40, 198, 620, 40, 9.5f, muted, true);
+            statusLabel = MakeLabel(L"", 300, 74, 460, 54, 9.5f, muted, true);
             statusLabel->TextAlign = ContentAlignment::TopCenter;
 
-            playerCardDisplay = MakeLabel(L"", 312, 246, 75, 105, 12, Color::White, true);
+            playerCardDisplay = MakeLabel(L"", 410, 200, 75, 105, 12, Color::White, true);
             playerCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
             playerCardDisplay->Visible = false;
 
-            playerHpLabel = MakeLabel(L"", 20, 374, 280, 26, 14, Color::FromArgb(128, 218, 160), true);
+            Label^ vsLabel = MakeLabel(L"VS", 500, 228, 120, 48, 22, gold, true);
+            vsLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            playerHpBar = gcnew BufferedPanel();
-            playerHpBar->Location = Point(20, 404);
-            playerHpBar->Size = Drawing::Size(280, 10);
-            playerHpBar->BackColor = panel;
-            playerHpBar->Paint += gcnew PaintEventHandler(this, &Form1::DrawHpBar);
+            cpuCardDisplay = MakeLabel(L"", 635, 200, 75, 105, 12, Color::White, true);
+            cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
+            cpuCardDisplay->Visible = false;
 
-            arena->Controls->Add(roundLabel);
-            arena->Controls->Add(cpuHpLabel);
-            arena->Controls->Add(cpuHpBar);
-            arena->Controls->Add(cpuCardDisplay);
-            arena->Controls->Add(resultLabel);
-            arena->Controls->Add(statusLabel);
-            arena->Controls->Add(playerCardDisplay);
-            arena->Controls->Add(playerHpLabel);
-            arena->Controls->Add(playerHpBar);
+            arenaPanel->Controls->Add(roundLabel);
+            arenaPanel->Controls->Add(cpuHandFanPanel);
+            arenaPanel->Controls->Add(cpuEnemyDisplay);
+            arenaPanel->Controls->Add(cpuHpLabel);
+            arenaPanel->Controls->Add(cpuHpBar);
+            arenaPanel->Controls->Add(playerAvatarDisplay);
+            arenaPanel->Controls->Add(playerHpLabel);
+            arenaPanel->Controls->Add(playerHpBar);
+            arenaPanel->Controls->Add(resultLabel);
+            arenaPanel->Controls->Add(statusLabel);
+            arenaPanel->Controls->Add(playerCardDisplay);
+            arenaPanel->Controls->Add(vsLabel);
+            arenaPanel->Controls->Add(cpuCardDisplay);
 
-            // ===== LEFT: hand (y 498-636) =====
-            Label^ handTitle = MakeLabel(L"", 28, 498, 450, 22, 10, muted, true);
+            // ===== HAND (bottom centre) =====
+            Label^ handTitle = MakeLabel(L"", 262, 538, 580, 18, 9, muted, true);
             RegisterLocalizedKey(handTitle, L"ui.hand.select");
+            handTitle->TextAlign = ContentAlignment::MiddleCenter;
             this->Controls->Add(handTitle);
-            handButtons = gcnew array<Button^>(5);
+
+            handButtons = gcnew array<CardDuel::StsButton^>(5);
             for (int i = 0; i < 5; ++i) {
-                handButtons[i] = MakeButton(L"", 28 + i * 135, 524, 122, 112, panel2, Color::White);
+                handButtons[i] = MakeButton(L"", 262 + i * 116, 558, 110, 150, panel2, Color::White);
+                handButtons[i]->Bare = true;
                 handButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
                 handButtons[i]->TextAlign = ContentAlignment::MiddleCenter;
                 handButtons[i]->Tag = i;
@@ -998,92 +1212,58 @@ namespace CppCLRWinFormsProject {
                 this->Controls->Add(handButtons[i]);
             }
 
-            playCardButton = MakeButton(L"", 28, 652, 507, 54, gold, Color::FromArgb(28, 28, 32));
+            // ===== PLAY / CONTINUE (bottom right, like End Turn) =====
+            playCardButton = MakeButton(L"", 884, 604, 220, 70, gold, Color::FromArgb(28, 28, 32));
             RegisterLocalizedKey(playCardButton, L"ui.playcard");
-            playCardButton->Font = gcnew Drawing::Font(L"Segoe UI", 13, FontStyle::Bold);
+            playCardButton->Font = gcnew Drawing::Font(L"Segoe UI", 14, FontStyle::Bold);
             playCardButton->Enabled = false;
             playCardButton->Click += gcnew EventHandler(this, &Form1::OnPlayCardClick);
             this->Controls->Add(playCardButton);
 
-            // ===== RIGHT: opponent hand (744,62)-(1098,232) =====
-            Panel^ portraitPanel = MakePanel(744, 62, 354, 170);
-            portraitPanel->BackColor = bg;               // 與視窗同色，不再有色塊
-            this->Controls->Add(portraitPanel);
-
-            Label^ portraitCaption = MakeLabel(L"", 14, 8, 326, 18, 9, gold, true);
-            RegisterLocalizedKey(portraitCaption, L"ui.opponent.hand");
-            portraitCaption->TextAlign = ContentAlignment::MiddleCenter;
-            portraitPanel->Controls->Add(portraitCaption);
-
-            cpuEnemyDisplay = MakeLabel(L"", 16, 36, 64, 112, 9, Color::White, false);
-            cpuEnemyDisplay->ImageAlign = ContentAlignment::MiddleCenter;
-            cpuEnemyDisplay->TextAlign = ContentAlignment::MiddleCenter;
-            if (enemyImages != nullptr && enemyImages[0] != nullptr)
-                cpuEnemyDisplay->Image = enemyImages[0];
-            portraitPanel->Controls->Add(cpuEnemyDisplay);
-
-            cpuHandFanPanel = gcnew Panel();
-            cpuHandFanPanel->Location = Point(80, 32);
-            cpuHandFanPanel->Size = Drawing::Size(260, 132);
-            cpuHandFanPanel->BackColor = Color::Transparent;
-            cpuHandFanPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawCpuHandFan);
-            portraitPanel->Controls->Add(cpuHandFanPanel);
-
-            // ===== RIGHT: used cards (744,244)-(1098,620) =====
-            Panel^ logPanel = MakePanel(744, 244, 354, 376);
-            logPanel->BackColor = bg;
+            // ===== USED CARDS (bottom left) =====
+            CardDuel::StsPanel^ logPanel = gcnew CardDuel::StsPanel();
+            logPanel->Location = Point(16, 546);
+            logPanel->Size = Drawing::Size(222, 178);
+            logPanel->Fill = Color::FromArgb(245, 33, 22, 28);
+            logPanel->Radius = 10.0f;
+            logPanel->Studs = false;
             this->Controls->Add(logPanel);
 
-            Label^ logTitle = MakeLabel(L"", 8, 8, 338, 22, 10, gold, true);
+            Label^ logTitle = MakeLabel(L"", 8, 8, 206, 20, 9, gold, true);
             RegisterLocalizedKey(logTitle, L"ui.used.cards");
             logTitle->TextAlign = ContentAlignment::MiddleCenter;
             logPanel->Controls->Add(logTitle);
 
-            battleLog = MakeLabel(L"", 14, 36, 326, 328, 10, Color::FromArgb(226, 205, 179), true);
-            battleLog->Font = gcnew Drawing::Font(L"Consolas", 10, FontStyle::Bold);
+            battleLog = MakeLabel(L"", 14, 32, 196, 140, 9, Color::FromArgb(226, 205, 179), true);
+            battleLog->Font = gcnew Drawing::Font(L"Consolas", 9, FontStyle::Bold);
             battleLog->TextAlign = ContentAlignment::TopLeft;
             logPanel->Controls->Add(battleLog);
 
-            // ===== RIGHT: item box button, aligned with PLAY CARD row =====
-            itemBoxButton = MakeButton(L"", 1042, 652, 56, 54, gold, Color::FromArgb(28, 28, 32));
-            itemBoxButton->Image = inventoryBagImage;
-            itemBoxButton->ImageAlign = ContentAlignment::MiddleCenter;
-            itemBoxButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
-            if (itemToolTip != nullptr) itemToolTip->SetToolTip(itemBoxButton, L"Inventory");
-            this->Controls->Add(itemBoxButton);
-
-            // Item box popup covers only the used-cards area, never the button.
-            itemBoxPanel = MakePanel(744, 244, 354, 332);
+            // ===== ITEM BOX (centred modal, usable from battle and from the map) =====
+            itemBoxPanel = MakeModal(560, 440);
             itemBoxPanel->Visible = false;
-            Label^ itemTitle = MakeLabel(L"", 12, 8, 330, 28, 11, gold, true);
+            Label^ itemTitle = MakeLabel(L"", 20, 16, 520, 32, 14, gold, true);
             RegisterLocalizedKey(itemTitle, L"ui.item.title");
             itemTitle->TextAlign = ContentAlignment::MiddleCenter;
             itemBoxPanel->Controls->Add(itemTitle);
 
-            itemButtons = gcnew array<Button^>(8);
-            itemToolTip = gcnew ToolTip();
-            itemToolTip->InitialDelay = 350;
-            itemToolTip->ReshowDelay = 100;
-            itemToolTip->AutoPopDelay = 12000;
+            itemButtons = gcnew array<CardDuel::StsButton^>(8);
             array<String^>^ itemAssets = itemAssetFiles;
             for (int i = 0; i < 8; ++i) {
                 int col = i % 2;
                 int row = i / 2;
                 itemButtons[i] = MakeButton(ItemName(i),
-                    12 + col * 166, 44 + row * 60, 158, 52, panel2, Color::White);
-                itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 8.0f, FontStyle::Bold);
+                    20 + col * 270, 60 + row * 74, 250, 64, panel2, Color::White);
+                itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 9.0f, FontStyle::Bold);
                 itemButtons[i]->TextAlign = ContentAlignment::MiddleLeft;
                 itemButtons[i]->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssets[i], 40, 40);
-                itemButtons[i]->ImageAlign = ContentAlignment::MiddleLeft;
-                itemButtons[i]->TextImageRelation = TextImageRelation::ImageBeforeText;
                 itemButtons[i]->Tag = i;
                 itemButtons[i]->Click += gcnew EventHandler(this, &Form1::OnItemClick);
-                itemButtons[i]->FlatAppearance->BorderColor = Color::FromArgb(132, 78, 65);
                 itemToolTip->SetToolTip(itemButtons[i], ItemName(i) + L"\r\n" + ItemDesc(i));
                 itemBoxPanel->Controls->Add(itemButtons[i]);
             }
 
-            itemBoxCloseButton = MakeButton(L"", 102, 284, 150, 36, panel2, Color::White);
+            itemBoxCloseButton = MakeButton(L"", 190, 380, 180, 44, panel2, Color::White);
             RegisterLocalizedKey(itemBoxCloseButton, L"ui.close");
             itemBoxCloseButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxCloseClick);
             itemBoxPanel->Controls->Add(itemBoxCloseButton);
@@ -1098,9 +1278,6 @@ namespace CppCLRWinFormsProject {
             BuildDifficultyScreen();
             BuildMapScreen();
 
-            arena->SendToBack();
-            portraitPanel->SendToBack();
-            logPanel->SendToBack();
             settingsPanel->BringToFront();
             resultPanel->Visible = false;
 
@@ -1109,13 +1286,7 @@ namespace CppCLRWinFormsProject {
 
         void BuildInitialCompositionScreen()
         {
-            initialCompositionPanel = gcnew Panel();
-            initialCompositionPanel->Size = Drawing::Size(700, 300);
-            initialCompositionPanel->Location = Point(
-                (this->ClientSize.Width - initialCompositionPanel->Width) / 2,
-                (this->ClientSize.Height - initialCompositionPanel->Height) / 2);
-            initialCompositionPanel->BackColor = Color::FromArgb(30, 32, 42);
-            initialCompositionPanel->BorderStyle = BorderStyle::FixedSingle;
+            initialCompositionPanel = MakeModal(700, 300);
 
             Label^ title = MakeLabel(L"", 20, 20, 660, 42, 22, gold, true);
             RegisterLocalizedKey(title, L"ui.initial.title");
@@ -1145,7 +1316,7 @@ namespace CppCLRWinFormsProject {
             }
 
             initialCompositionConfirmButton = MakeButton(
-                L"", 530, 250, 150, 42, gold, Color::FromArgb(28, 28, 32));
+                L"", 515, 244, 150, 42, gold, Color::FromArgb(28, 28, 32));
             RegisterLocalizedKey(initialCompositionConfirmButton, L"ui.confirm");
             initialCompositionConfirmButton->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
             initialCompositionConfirmButton->Click += gcnew EventHandler(this, &Form1::OnInitialCompositionConfirm);
@@ -1178,13 +1349,7 @@ namespace CppCLRWinFormsProject {
 
         void BuildResultScreen()
         {
-            resultPanel = gcnew Panel();
-            resultPanel->Size = Drawing::Size(560, 360);
-            resultPanel->Location = Point(
-                (this->ClientSize.Width - resultPanel->Width) / 2,
-                (this->ClientSize.Height - resultPanel->Height) / 2);
-            resultPanel->BackColor = Color::FromArgb(30, 32, 42);
-            resultPanel->BorderStyle = BorderStyle::FixedSingle;
+            resultPanel = MakeModal(560, 360);
 
             // Title/detail text is set in ShowEndGameScreen (depends on win or loss).
             resultTitleLabel = MakeLabel(Tr(L"ui.victory"), 35, 42, 490, 70, 32, Color::FromArgb(128, 218, 160), true);
@@ -1243,19 +1408,14 @@ namespace CppCLRWinFormsProject {
             if (initialCompositionPanel != nullptr) initialCompositionPanel->Visible = false;
             if (mapPanel != nullptr) mapPanel->Visible = false;
             if (rewardPanel != nullptr) rewardPanel->Visible = false;
+            if (itemBoxPanel != nullptr) itemBoxPanel->Visible = false;
             homePanel->Visible = true;
             homePanel->BringToFront();
         }
 
         void BuildSettingsScreen()
         {
-            settingsPanel = gcnew Panel();
-            settingsPanel->Size = Drawing::Size(520, 430);
-            settingsPanel->Location = Point(
-                (this->ClientSize.Width - settingsPanel->Width) / 2,
-                (this->ClientSize.Height - settingsPanel->Height) / 2);
-            settingsPanel->BackColor = panel;
-            settingsPanel->BorderStyle = BorderStyle::FixedSingle;
+            settingsPanel = MakeModal(520, 430);
 
             Label^ title = MakeLabel(L"", 30, 25, 460, 42, 22, gold, true);
             RegisterLocalizedKey(title, L"ui.settings.title");
@@ -1275,7 +1435,7 @@ namespace CppCLRWinFormsProject {
 
             settingsLanguageBox = gcnew ComboBox();
             settingsLanguageBox->DropDownStyle = ComboBoxStyle::DropDownList;
-            settingsLanguageBox->Items->AddRange(gcnew array<Object^>{ L"English", L"繁體中文" });
+            settingsLanguageBox->Items->AddRange(gcnew array<Object^>{ L"English", L"\u7E41\u9AD4\u4E2D\u6587" });
             settingsLanguageBox->SelectedIndex =
                 CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW ? 1 : 0;
             settingsLanguageBox->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Regular);
@@ -1362,38 +1522,54 @@ namespace CppCLRWinFormsProject {
             homePanel->BackgroundImage = dungeonBackgroundImage;
             homePanel->BackgroundImageLayout = ImageLayout::Stretch;
 
-            Label^ titleLabel = MakeLabel(L"", 120, 150, 880, 80, 32, gold, true);
+            // Title with a drop shadow for contrast over the art.
+            Label^ titleShadow = MakeLabel(L"", 123, 123, 880, 80, 34, Color::FromArgb(10, 6, 8), true);
+            RegisterLocalizedKey(titleShadow, L"ui.title");
+            titleShadow->TextAlign = ContentAlignment::MiddleCenter;
+
+            Label^ titleLabel = MakeLabel(L"", 120, 120, 880, 80, 34, gold, true);
             RegisterLocalizedKey(titleLabel, L"ui.title");
             titleLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            Label^ description = MakeLabel(L"", 170, 270, 780, 30, 11, Color::FromArgb(205, 207, 216), false);
+            Label^ description = MakeLabel(L"", 170, 215, 780, 30, 11, Color::FromArgb(205, 207, 216), false);
             RegisterLocalizedKey(description, L"ui.home.desc");
             description->TextAlign = ContentAlignment::MiddleCenter;
 
-            Button^ startButton = MakeButton(L"", 390, 400, 340, 58, gold, Color::FromArgb(28, 28, 32));
+            CardDuel::StsPanel^ menuCard = gcnew CardDuel::StsPanel();
+            menuCard->Size = Drawing::Size(400, 250);
+            menuCard->Location = Point((this->ClientSize.Width - 400) / 2, 300);
+            menuCard->Fill = Color::FromArgb(236, 30, 20, 26);
+            menuCard->Radius = 12.0f;
+
+            Button^ startButton = MakeButton(L"", 30, 28, 340, 62, gold, Color::FromArgb(28, 28, 32));
             RegisterLocalizedKey(startButton, L"ui.start");
-            startButton->Font = gcnew Drawing::Font(L"Segoe UI", 14, FontStyle::Bold);
+            startButton->Font = gcnew Drawing::Font(L"Segoe UI", 15, FontStyle::Bold);
             startButton->Click += gcnew EventHandler(this, &Form1::OnStartGame);
 
-            Button^ settingsHomeButton = MakeButton(L"", 390, 475, 340, 48, panel2, Color::White);
+            Button^ settingsHomeButton = MakeButton(L"", 30, 106, 340, 50, panel2, Color::White);
             RegisterLocalizedKey(settingsHomeButton, L"ui.settings");
+            settingsHomeButton->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
             settingsHomeButton->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
 
-            Button^ exitButton = MakeButton(L"", 430, 540, 260, 44, panel2, Color::White);
+            Button^ exitButton = MakeButton(L"", 30, 172, 340, 50, panel2, Color::White);
             RegisterLocalizedKey(exitButton, L"ui.exit");
-            exitButton->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
+            exitButton->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
             exitButton->Click += gcnew EventHandler(this, &Form1::OnExitGame);
+
+            menuCard->Controls->Add(startButton);
+            menuCard->Controls->Add(settingsHomeButton);
+            menuCard->Controls->Add(exitButton);
 
             Label^ footer = MakeLabel(L"", 170, 650, 780, 24, 9, muted, false);
             RegisterLocalizedKey(footer, L"ui.home.footer");
             footer->TextAlign = ContentAlignment::MiddleCenter;
 
+            homePanel->Controls->Add(titleShadow);
             homePanel->Controls->Add(titleLabel);
             homePanel->Controls->Add(description);
-            homePanel->Controls->Add(startButton);
-            homePanel->Controls->Add(settingsHomeButton);
-            homePanel->Controls->Add(exitButton);
+            homePanel->Controls->Add(menuCard);
             homePanel->Controls->Add(footer);
+            titleLabel->BringToFront();
             this->Controls->Add(homePanel);
             homePanel->BringToFront();
             // Settings panel must stay above the home panel.
@@ -1403,34 +1579,45 @@ namespace CppCLRWinFormsProject {
         void BuildDifficultyScreen()
         {
             difficultyPanel = gcnew Panel();
-            difficultyPanel->Dock = DockStyle::Fill;     // 全螢幕，蓋住後面的戰鬥畫面
+            difficultyPanel->Dock = DockStyle::Fill;     // full screen, covers the battle UI
             difficultyPanel->BackColor = bg;
+            difficultyPanel->BackgroundImage = dungeonBackgroundImage;
+            difficultyPanel->BackgroundImageLayout = ImageLayout::Stretch;
 
-            // 內容置中用的偏移量（原本框是 520x300）
-            int ox = (this->ClientSize.Width - 520) / 2;
-            int oy = (this->ClientSize.Height - 300) / 2;
+            CardDuel::StsPanel^ card = gcnew CardDuel::StsPanel();
+            card->Size = Drawing::Size(520, 300);
+            card->Location = Point((this->ClientSize.Width - 520) / 2, (this->ClientSize.Height - 300) / 2);
+            card->Fill = Color::FromArgb(240, 33, 22, 28);
+            card->Radius = 12.0f;
 
-            Label^ title = MakeLabel(L"", ox + 30, oy + 30, 460, 42, 22, gold, true);
+            Label^ title = MakeLabel(L"", 30, 28, 460, 42, 22, gold, true);
             RegisterLocalizedKey(title, L"ui.select.difficulty");
             title->TextAlign = ContentAlignment::MiddleCenter;
 
             startDifficultyBox = gcnew ComboBox();
             startDifficultyBox->DropDownStyle = ComboBoxStyle::DropDownList;
             startDifficultyBox->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Regular);
-            startDifficultyBox->Location = Point(ox + 140, oy + 105);
+            startDifficultyBox->Location = Point(140, 95);
             startDifficultyBox->Size = Drawing::Size(240, 38);
             startDifficultyBox->BackColor = panel2;
             startDifficultyBox->ForeColor = Color::White;
             startDifficultyBox->FlatStyle = FlatStyle::Flat;
             FillDifficultyItems(startDifficultyBox);
 
-            Button^ confirm = MakeButton(L"", ox + 160, oy + 190, 200, 48, gold, Color::FromArgb(28, 28, 32));
+            Button^ confirm = MakeButton(L"", 160, 160, 200, 52, gold, Color::FromArgb(28, 28, 32));
             RegisterLocalizedKey(confirm, L"ui.confirm");
+            confirm->Font = gcnew Drawing::Font(L"Segoe UI", 12, FontStyle::Bold);
             confirm->Click += gcnew EventHandler(this, &Form1::OnDifficultyConfirmed);
 
-            difficultyPanel->Controls->Add(title);
-            difficultyPanel->Controls->Add(startDifficultyBox);
-            difficultyPanel->Controls->Add(confirm);
+            Button^ back = MakeButton(L"", 160, 228, 200, 40, panel2, Color::White);
+            RegisterLocalizedKey(back, L"ui.back");
+            back->Click += gcnew EventHandler(this, &Form1::OnReturnHome);
+
+            card->Controls->Add(title);
+            card->Controls->Add(startDifficultyBox);
+            card->Controls->Add(confirm);
+            card->Controls->Add(back);
+            difficultyPanel->Controls->Add(card);
             this->Controls->Add(difficultyPanel);
             difficultyPanel->Visible = false;
         }
@@ -1474,16 +1661,6 @@ namespace CppCLRWinFormsProject {
             Application::Exit();
         }
 
-        Panel^ MakePanel(int x, int y, int w, int h)
-        {
-            Panel^ p = gcnew Panel();
-            p->Location = Point(x, y);
-            p->Size = Drawing::Size(w, h);
-            p->BackColor = panel;
-            p->BorderStyle = BorderStyle::FixedSingle;
-            return p;
-        }
-
         Label^ MakeLabel(String^ text, int x, int y, int w, int h, float size, Color color, bool bold)
         {
             Label^ l = gcnew Label();
@@ -1497,19 +1674,17 @@ namespace CppCLRWinFormsProject {
             return l;
         }
 
-        Button^ MakeButton(String^ text, int x, int y, int w, int h, Color back, Color fore)
+        CardDuel::StsButton^ MakeButton(String^ text, int x, int y, int w, int h, Color back, Color fore)
         {
-            Button^ b = gcnew Button();
+            CardDuel::StsButton^ b = gcnew CardDuel::StsButton();
             b->Text = text;
             b->Location = Point(x, y);
             b->Size = Drawing::Size(w, h);
-            b->BackColor = back;
+            b->Fill = back;
             b->ForeColor = fore;
-            b->FlatStyle = FlatStyle::Flat;
-            b->FlatAppearance->BorderColor = Color::FromArgb(87, 89, 104);
-            b->FlatAppearance->MouseOverBackColor = Color::FromArgb(72, 70, 75);
+            // Primary (gold) buttons get a brighter trim.
+            b->Accent = (back.ToArgb() == gold.ToArgb()) ? Color::FromArgb(255, 236, 190) : gold;
             b->Cursor = Cursors::Hand;
-            b->UseVisualStyleBackColor = false;
             return b;
         }
 
@@ -1523,7 +1698,7 @@ namespace CppCLRWinFormsProject {
                 battleLog->Text = Tr(L"ui.cards.none");
                 return;
             }
-            int maxLines = 18;
+            int maxLines = 9;
             int start = Math::Max(0, usedCardHistory->Count - maxLines);
             String^ view = L"";
             for (int k = start; k < usedCardHistory->Count; ++k) {
@@ -1539,12 +1714,28 @@ namespace CppCLRWinFormsProject {
             battleLog->Text = view;
         }
 
+        // Item buttons depend on whether the player is on the map (view only) or in a round.
+        void RefreshItemButtons()
+        {
+            bool onMap = mapPanel != nullptr && mapPanel->Visible;
+            bool canUseItem = !gameOver && !roundAwaitingContinue && !playerUsedItemThisRound && !onMap;
+            for (int i = 0; i < itemButtons->Length; ++i) {
+                int count = playerItemCounts[i];
+                bool none = count <= 0;
+                itemButtons[i]->Enabled = canUseItem && !none && !(i == 1 && cpuHand->Count <= 1);
+                itemButtons[i]->Fill = none ? Color::FromArgb(55, 56, 62) : panel2;
+                itemButtons[i]->ForeColor = none ? Color::FromArgb(115, 117, 126) : Color::White;
+                itemButtons[i]->Text = String::Format(L"{0}  x{1}", ItemName(i), count);
+                itemButtons[i]->Invalidate();
+            }
+        }
+
         void UpdateInterface()
         {
             if (playerHpLabel == nullptr) return;
             UpdateDeckTracker();
-            playerHpLabel->Text = String::Format(Tr(L"ui.hp.player"), playerHp, MaxHp);
-            cpuHpLabel->Text = String::Format(Tr(L"ui.hp.cpu"), cpuHp, MaxHp);
+            playerHpLabel->Text = Tr(L"ui.player");
+            cpuHpLabel->Text = Tr(L"ui.cpu");
             roundLabel->Text = String::Format(Tr(L"ui.round"), roundNumber);
             if (playerHpBar != nullptr) playerHpBar->Invalidate();
             if (cpuHpBar != nullptr) cpuHpBar->Invalidate();
@@ -1559,21 +1750,18 @@ namespace CppCLRWinFormsProject {
             for (int i = 0; i < handButtons->Length; ++i) {
                 if (i < playerHand->Count && !gameOver) {
                     CardType c = playerHand[i];
-                    Bitmap^ img = cardImages[static_cast<int>(c)];
+                    Bitmap^ img = handCardImages[static_cast<int>(c)];
                     handButtons[i]->Text = img == nullptr ? CardName(c) : L"";
                     handButtons[i]->Image = img;
-                    handButtons[i]->ImageAlign = ContentAlignment::MiddleCenter;
-                    handButtons[i]->BackColor = img == nullptr ? panel2 : Color::Transparent;
-                    handButtons[i]->FlatAppearance->BorderSize = img == nullptr ? 1 : 0;
                     handButtons[i]->AccessibleName = CardName(c);
                     handButtons[i]->Enabled = !roundAwaitingContinue;
                     // Temporarily remove the selected card from the hand area.
                     handButtons[i]->Visible = (i != selectedCardIndex);
+                    handButtons[i]->Invalidate();
                 }
                 else {
                     handButtons[i]->Text = L"";
                     handButtons[i]->Image = nullptr;
-                    handButtons[i]->BackColor = panel2;
                     handButtons[i]->Enabled = false;
                     handButtons[i]->Visible = false;
                 }
@@ -1586,19 +1774,14 @@ namespace CppCLRWinFormsProject {
                     (roundAwaitingContinue || (selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count));
             }
 
-            bool canUseItem = !gameOver && !roundAwaitingContinue && !playerUsedItemThisRound &&
-                (mapPanel == nullptr || !mapPanel->Visible);
             itemBoxButton->Enabled = !gameOver;
             if (mapBagButton != nullptr) mapBagButton->Enabled = true;
-            for (int i = 0; i < itemButtons->Length; ++i) {
-                int count = playerItemCounts[i];
-                bool none = count <= 0;
-                itemButtons[i]->Enabled = canUseItem && !none && !(i == 1 && cpuHand->Count <= 1);
-                itemButtons[i]->BackColor = none ? Color::FromArgb(55, 56, 62) : panel2;
-                itemButtons[i]->ForeColor = none ? Color::FromArgb(115, 117, 126) : Color::White;
-                itemButtons[i]->Text = String::Format(L"{0}  x{1}", ItemName(i), count);
-            }
-            if (gameOver) { itemBoxPanel->Visible = false; ShowEndGameScreen(); }
+            RefreshItemButtons();
+
+            // gameOver stays true after a win until the next battle starts. While the map is
+            // showing, do not pop the result screen again (this used to also block the map bag).
+            bool onMap = mapPanel != nullptr && mapPanel->Visible;
+            if (gameOver && !onMap) { itemBoxPanel->Visible = false; ShowEndGameScreen(); }
         }
 
         // ------------------------------------------------------------------
@@ -1641,12 +1824,16 @@ namespace CppCLRWinFormsProject {
             PlayRound(selectedCardIndex);
         }
 
+        // The bag works from the map even though gameOver is still true after a win.
         void OnItemBoxClick(Object^ sender, EventArgs^ e)
         {
-            if (gameOver) return;
+            bool onMap = mapPanel != nullptr && mapPanel->Visible;
+            if (gameOver && !onMap) return;
             itemBoxPanel->Visible = !itemBoxPanel->Visible;
-            if (itemBoxPanel->Visible) itemBoxPanel->BringToFront();
-            UpdateInterface();
+            if (itemBoxPanel->Visible) {
+                RefreshItemButtons();
+                itemBoxPanel->BringToFront();
+            }
         }
 
         void OnItemBoxCloseClick(Object^ sender, EventArgs^ e)
