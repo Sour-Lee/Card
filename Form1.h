@@ -3,6 +3,7 @@
 #include "Data/Strings.h"
 #include "GameLogic/MapGenerator.h"
 #include "UI/StsControls.h"
+#include "Data/EnemyData.h"
 
 namespace CppCLRWinFormsProject {
 
@@ -80,6 +81,7 @@ namespace CppCLRWinFormsProject {
 
         int playerHp;
         int cpuHp;
+        int cpuMaxHp;
         int roundNumber;
         int selectedCardIndex;
         int difficulty; // 0 = Easy, 1 = Normal, 2 = Hard
@@ -151,6 +153,7 @@ namespace CppCLRWinFormsProject {
 
         CardDuel::GameMap^ gameMap;
         CardDuel::MapNode^ currentNode;
+        CardDuel::EnemyData^ currentEnemy;
         Panel^ mapPanel;
         Panel^ mapHeaderPanel;
         Panel^ mapViewport;
@@ -256,6 +259,7 @@ namespace CppCLRWinFormsProject {
             Panel^ bar = safe_cast<Panel^>(sender);
             bool isPlayer = (bar == playerHpBar);
             int hp = isPlayer ? playerHp : cpuHp;
+            int maxVal = isPlayer ? MaxHp : (cpuMaxHp > 0 ? cpuMaxHp : MaxHp);
             Color c = isPlayer ? Color::FromArgb(110, 200, 140) : Color::FromArgb(222, 84, 96);
             int w = bar->Width, h = bar->Height;
             Graphics^ g = e->Graphics;
@@ -267,7 +271,7 @@ namespace CppCLRWinFormsProject {
             g->FillPath(back, path);
             delete back;
 
-            int fillW = (int)((w - 3) * hp / (float)MaxHp);
+            int fillW = (int)((w - 3) * hp / (float)maxVal);
             if (fillW > 0) {
                 Drawing2D::GraphicsState^ st = g->Save();
                 g->SetClip(path);
@@ -292,7 +296,7 @@ namespace CppCLRWinFormsProject {
             StringFormat^ sf = gcnew StringFormat();
             sf->Alignment = StringAlignment::Center;
             sf->LineAlignment = StringAlignment::Center;
-            String^ text = String::Format(L"{0} / {1}", hp, MaxHp);
+            String^ text = String::Format(L"{0} / {1}", hp, maxVal);
             RectangleF tr(0.0f, 0.0f, (float)w, (float)h);
             SolidBrush^ sh = gcnew SolidBrush(Color::FromArgb(200, 0, 0, 0));
             g->DrawString(text, f, sh, RectangleF(1.0f, 1.0f, (float)w, (float)h), sf);
@@ -300,6 +304,7 @@ namespace CppCLRWinFormsProject {
             g->DrawString(text, f, wb, tr, sf);
             delete sh; delete wb; delete sf; delete f;
         }
+
 
         // ------------------------------------------------------------------
         // Map
@@ -664,6 +669,7 @@ namespace CppCLRWinFormsProject {
             hoverNode = nullptr;
             gameMap = CardDuel::GameMap::Generate(rng);
             mapStatusLabel->Text = L"";
+            currentEnemy = nullptr;
             ShowMapScreen();
         }
 
@@ -688,9 +694,13 @@ namespace CppCLRWinFormsProject {
                 difficulty = Math::Min(2, runDifficulty + 1);
             else
                 difficulty = Math::Min(2, runDifficulty + (node->Floor >= 5 ? 1 : 0));
-            if (node->Type == CardDuel::MapNodeType::Boss) enemySpriteIndex = 3;
-            else if (node->Type == CardDuel::MapNodeType::Elite) enemySpriteIndex = 2;
-            else enemySpriteIndex = rng->Next(2);
+            if (node->Type == CardDuel::MapNodeType::Boss)
+                currentEnemy = CardDuel::EnemyDatabase::GetBoss();
+            else if (node->Type == CardDuel::MapNodeType::Elite)
+                currentEnemy = CardDuel::EnemyDatabase::GetElite();
+            else
+                currentEnemy = CardDuel::EnemyDatabase::GetRandomNormal(rng);
+            enemySpriteIndex = currentEnemy->SpriteIndex;
             if (cpuEnemyDisplay != nullptr && enemyImages != nullptr && enemyImages[enemySpriteIndex] != nullptr)
                 cpuEnemyDisplay->Image = enemyImages[enemySpriteIndex];
             StartNewGame();
@@ -742,7 +752,8 @@ namespace CppCLRWinFormsProject {
         void StartNewGame()
         {
             playerHp = runHp;
-            cpuHp = MaxHp;
+            cpuMaxHp = (currentEnemy != nullptr) ? currentEnemy->MaxHp : MaxHp;
+            cpuHp = cpuMaxHp;
             roundNumber = 1;
             selectedCardIndex = -1;
             playerShield = cpuShield = 0;
@@ -2064,7 +2075,7 @@ namespace CppCLRWinFormsProject {
             if (!cpuItems[2] && playerHand->Count > 1) options->Add(2);
             if (!cpuItems[3]) options->Add(3);
             if (!cpuItems[4]) options->Add(4);
-            if (!cpuItems[5] && cpuHp < MaxHp) options->Add(5);
+            if (!cpuItems[5] && cpuHp < cpuMaxHp) options->Add(5);
             if (!cpuItems[6] && cpuHand->Count > 0) options->Add(6);
             if (!cpuItems[7] && playerHand->Count > 1 && cpuHand->Count > 0) options->Add(7);
             if (options->Count == 0) return;
@@ -2094,7 +2105,7 @@ namespace CppCLRWinFormsProject {
                 cpuShield = 1;
                 break;
             case 5:
-                cpuHp = Math::Min(MaxHp, cpuHp + 1);
+                cpuHp = Math::Min(cpuMaxHp, cpuHp + 1);
                 break;
             case 6: {
                 int i = rng->Next(cpuHand->Count);
