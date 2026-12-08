@@ -31,6 +31,8 @@ namespace CppCLRWinFormsProject {
             muted = Color::FromArgb(205, 169, 139);
             LoadCardImages();
             LoadEnemyImages();
+            dungeonBackgroundImage = LoadAsset(L"Assets\\Backgrounds\\dungeon_bg.png");
+            battleTableImage = LoadAsset(L"Assets\\Backgrounds\\battle_table.png");
             wizardAvatarImage = LoadScaledAsset(L"Assets\\UI\\wizard_avatar.png", 48, 48);
             inventoryBagImage = LoadScaledAsset(L"Assets\\UI\\inventory_bag.png", 96, 96);
             InitializeGame();
@@ -51,6 +53,8 @@ namespace CppCLRWinFormsProject {
             if (fanBackImage != nullptr) delete fanBackImage;
             if (wizardAvatarImage != nullptr) delete wizardAvatarImage;
             if (inventoryBagImage != nullptr) delete inventoryBagImage;
+            if (dungeonBackgroundImage != nullptr) delete dungeonBackgroundImage;
+            if (battleTableImage != nullptr) delete battleTableImage;
             if (enemyImages != nullptr)
                 for (int i = 0; i < enemyImages->Length; ++i)
                     if (enemyImages[i] != nullptr) delete enemyImages[i];
@@ -98,6 +102,8 @@ namespace CppCLRWinFormsProject {
         array<Bitmap^>^ enemyImages;
         Bitmap^ wizardAvatarImage;
         Bitmap^ inventoryBagImage;
+        Bitmap^ dungeonBackgroundImage;
+        Bitmap^ battleTableImage;
         Label^ cpuEnemyDisplay;
 
         Label^ playerHpLabel;
@@ -245,6 +251,8 @@ namespace CppCLRWinFormsProject {
             mapPanel = gcnew BufferedPanel();
             mapPanel->Dock = DockStyle::Fill;
             mapPanel->BackColor = bg;
+            mapPanel->BackgroundImage = dungeonBackgroundImage;
+            mapPanel->BackgroundImageLayout = ImageLayout::Stretch;
             mapPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawMap);
             mapPanel->MouseMove += gcnew MouseEventHandler(this, &Form1::OnMapMouseMove);
             mapPanel->MouseClick += gcnew MouseEventHandler(this, &Form1::OnMapMouseClick);
@@ -273,8 +281,6 @@ namespace CppCLRWinFormsProject {
             mapPanel->Visible = false;
             this->Controls->Add(mapPanel);
         }
-
-
         bool IsSelectable(CardDuel::MapNode^ n)
         {
             if (currentNode == nullptr) return n->Floor == 0;
@@ -905,6 +911,8 @@ namespace CppCLRWinFormsProject {
 
             // ===== LEFT: arena (22,62)-(722,482) =====
             Panel^ arena = MakePanel(22, 62, 700, 420);
+            arena->BackgroundImage = battleTableImage;
+            arena->BackgroundImageLayout = ImageLayout::Stretch;
             this->Controls->Add(arena);
 
             roundLabel = MakeLabel(L"", 287, 72, 170, 28, 13, gold, true);
@@ -1344,6 +1352,8 @@ namespace CppCLRWinFormsProject {
             homePanel = gcnew Panel();
             homePanel->Dock = DockStyle::Fill;
             homePanel->BackColor = bg;
+            homePanel->BackgroundImage = dungeonBackgroundImage;
+            homePanel->BackgroundImageLayout = ImageLayout::Stretch;
 
             Label^ titleLabel = MakeLabel(L"", 120, 150, 880, 80, 32, gold, true);
             RegisterLocalizedKey(titleLabel, L"ui.title");
