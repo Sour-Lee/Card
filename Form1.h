@@ -255,9 +255,10 @@ namespace CppCLRWinFormsProject {
             mapAvatarLabel->BorderStyle = BorderStyle::FixedSingle;
             mapAvatarLabel->Paint += gcnew PaintEventHandler(this, &Form1::DrawWizardAvatar);
             mapHpLabel = MakeLabel(L"", 86, 22, 220, 28, 13, Color::FromArgb(128, 218, 160), true);
-            mapBagButton = MakeButton(L"BAG", this->ClientSize.Width - 112, 16, 82, 48, panel2, gold);
-            mapBagButton->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
+            mapBagButton = MakeButton(L"", this->ClientSize.Width - 112, 16, 82, 48, panel2, gold);
+            mapBagButton->Paint += gcnew PaintEventHandler(this, &Form1::DrawBagIcon);
             mapBagButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
+            if (itemToolTip != nullptr) itemToolTip->SetToolTip(mapBagButton, L"Inventory");
             mapPanel->Controls->Add(title);
             mapPanel->Controls->Add(mapStatusLabel);
             mapPanel->Controls->Add(mapAvatarLabel);
@@ -301,6 +302,22 @@ namespace CppCLRWinFormsProject {
             if (t == CardDuel::MapNodeType::Rest)  return Color::FromArgb(34, 66, 50);
             if (t == CardDuel::MapNodeType::Boss)  return Color::FromArgb(88, 66, 30);
             return panel2;
+        }
+
+        void DrawBagIcon(Object^ sender, PaintEventArgs^ e)
+        {
+            Graphics^ g = e->Graphics;
+            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+            Control^ control = safe_cast<Control^>(sender);
+            int cx = control->Width / 2, cy = control->Height / 2;
+            Pen^ pen = gcnew Pen(gold, 2.5f);
+            SolidBrush^ fill = gcnew SolidBrush(Color::FromArgb(65, 43, 48));
+            Rectangle bag(cx - 12, cy - 8, 24, 21);
+            g->FillRectangle(fill, bag);
+            g->DrawRectangle(pen, bag);
+            g->DrawArc(pen, cx - 7, cy - 17, 14, 17, 180, 180);
+            g->DrawLine(pen, cx - 4, cy - 1, cx + 4, cy - 1);
+            delete pen; delete fill;
         }
 
         void DrawWizardAvatar(Object^ sender, PaintEventArgs^ e)
@@ -1008,9 +1025,10 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(battleLog);
 
             // ===== RIGHT: item box button, aligned with PLAY CARD row =====
-            itemBoxButton = MakeButton(L"BAG", 1042, 652, 56, 54, gold, Color::FromArgb(28, 28, 32));
-            itemBoxButton->Font = gcnew Drawing::Font(L"Segoe UI", 9, FontStyle::Bold);
+            itemBoxButton = MakeButton(L"", 1042, 652, 56, 54, gold, Color::FromArgb(28, 28, 32));
+            itemBoxButton->Paint += gcnew PaintEventHandler(this, &Form1::DrawBagIcon);
             itemBoxButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
+            if (itemToolTip != nullptr) itemToolTip->SetToolTip(itemBoxButton, L"Inventory");
             this->Controls->Add(itemBoxButton);
 
             // Item box popup covers only the used-cards area, never the button.
@@ -1549,7 +1567,6 @@ namespace CppCLRWinFormsProject {
             bool canUseItem = !gameOver && !roundAwaitingContinue && !playerUsedItemThisRound &&
                 (mapPanel == nullptr || !mapPanel->Visible);
             itemBoxButton->Enabled = !gameOver;
-            itemBoxButton->Text = L"BAG";
             if (mapBagButton != nullptr) mapBagButton->Enabled = true;
             for (int i = 0; i < itemButtons->Length; ++i) {
                 int count = playerItemCounts[i];
