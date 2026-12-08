@@ -118,7 +118,7 @@ namespace CppCLRWinFormsProject {
         Panel^ cpuHandFanPanel;
         Label^ resultLabel;
         Label^ statusLabel;
-        TextBox^ battleLog;
+        Label^ battleLog;
         Button^ playCardButton;
         Button^ settingsButton;
         Button^ itemBoxButton;
@@ -141,6 +141,9 @@ namespace CppCLRWinFormsProject {
         CardDuel::GameMap^ gameMap;
         CardDuel::MapNode^ currentNode;
         Panel^ mapPanel;
+        Panel^ mapHeaderPanel;
+        Panel^ mapViewport;
+        BufferedPanel^ mapCanvas;
         Label^ mapHpLabel;
         Label^ mapAvatarLabel;
         Button^ mapBagButton;
@@ -217,12 +220,15 @@ namespace CppCLRWinFormsProject {
         // ------------------------------------------------------------------
         // Map
         // ------------------------------------------------------------------
-        int FloorY(int floor) { return 668 - floor * 60; }
+        literal int MapCanvasHeight = 1260;
+        int FloorY(int floor) { return 1160 - floor * 110; }
+        int NodeSpacing() { return 80; }   // 原本最大 120，想再窄就調小（建議不低於 70）
+
 
         Point NodeCenter(CardDuel::MapNode^ n)
         {
-            int mid = this->ClientSize.Width / 2;
-            int spacing = Math::Min(120, Math::Max(72, (this->ClientSize.Width - 120) / 8));
+            int mid = mapCanvas->ClientSize.Width / 2;
+            int spacing = NodeSpacing();
             int cx = (n->Floor == CardDuel::GameMap::Floors - 1)
                 ? mid
                 : mid + (int)((n->Col - (CardDuel::GameMap::Cols - 1) / 2.0) * spacing);
@@ -247,33 +253,50 @@ namespace CppCLRWinFormsProject {
             mapPanel = gcnew BufferedPanel();
             mapPanel->Dock = DockStyle::Fill;
             mapPanel->BackColor = bg;
-            mapPanel->BackgroundImage = dungeonBackgroundImage;
-            mapPanel->BackgroundImageLayout = ImageLayout::Stretch;
-            mapPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawMap);
-            mapPanel->MouseMove += gcnew MouseEventHandler(this, &Form1::OnMapMouseMove);
-            mapPanel->MouseClick += gcnew MouseEventHandler(this, &Form1::OnMapMouseClick);
 
-            mapStatusLabel = MakeLabel(L"", 120, 58, 880, 24, 11, muted, true);
+            mapHeaderPanel = gcnew Panel();
+            mapHeaderPanel->Dock = DockStyle::Top;
+            mapHeaderPanel->Height = 80;
+            mapHeaderPanel->BackColor = panel;
+
+            mapViewport = gcnew Panel();
+            mapViewport->Dock = DockStyle::Fill;
+            mapViewport->BackColor = bg;
+            mapViewport->AutoScroll = true;
+
+            mapCanvas = gcnew BufferedPanel();
+            mapCanvas->Dock = DockStyle::Top;
+            mapCanvas->Height = MapCanvasHeight;
+            mapCanvas->BackColor = bg;
+            mapCanvas->BackgroundImageLayout = ImageLayout::Stretch;
+            mapCanvas->Paint += gcnew PaintEventHandler(this, &Form1::DrawMap);
+            mapCanvas->MouseMove += gcnew MouseEventHandler(this, &Form1::OnMapMouseMove);
+            mapCanvas->MouseClick += gcnew MouseEventHandler(this, &Form1::OnMapMouseClick);
+
+            mapStatusLabel = MakeLabel(L"", 120, 52, 880, 24, 11, muted, true);
             mapStatusLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            mapAvatarLabel = MakeLabel(L"", 28, 16, 48, 48, 12, gold, true);
+            mapAvatarLabel = MakeLabel(L"", 24, 16, 48, 48, 12, gold, true);
             mapAvatarLabel->BackColor = Color::FromArgb(43, 32, 52);
             mapAvatarLabel->BorderStyle = BorderStyle::FixedSingle;
             mapAvatarLabel->Image = wizardAvatarImage;
             mapAvatarLabel->ImageAlign = ContentAlignment::MiddleCenter;
-            mapHpLabel = MakeLabel(L"", 86, 18, 220, 36, 13, Color::FromArgb(128, 218, 160), true);
-            mapHpLabel->BackColor = panel2;
-            mapHpLabel->BorderStyle = BorderStyle::FixedSingle;
+            mapHpLabel = MakeLabel(L"", 82, 18, 220, 36, 13, Color::FromArgb(128, 218, 160), true);
             mapHpLabel->TextAlign = ContentAlignment::MiddleCenter;
             mapBagButton = MakeButton(L"", this->ClientSize.Width - 112, 16, 82, 48, panel2, gold);
+            mapBagButton->Anchor = AnchorStyles::Top;
             mapBagButton->Image = inventoryBagImage;
             mapBagButton->ImageAlign = ContentAlignment::MiddleCenter;
             mapBagButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
             if (itemToolTip != nullptr) itemToolTip->SetToolTip(mapBagButton, L"Inventory");
-            mapPanel->Controls->Add(mapStatusLabel);
-            mapPanel->Controls->Add(mapAvatarLabel);
-            mapPanel->Controls->Add(mapHpLabel);
-            mapPanel->Controls->Add(mapBagButton);
+            mapHeaderPanel->Controls->Add(mapStatusLabel);
+            mapHeaderPanel->Controls->Add(mapAvatarLabel);
+            mapHeaderPanel->Controls->Add(mapHpLabel);
+            mapHeaderPanel->Controls->Add(mapBagButton);
+            mapBagButton->BringToFront();
+            mapViewport->Controls->Add(mapCanvas);
+            mapPanel->Controls->Add(mapViewport);
+            mapPanel->Controls->Add(mapHeaderPanel);
             mapPanel->Visible = false;
             this->Controls->Add(mapPanel);
         }
@@ -354,7 +377,7 @@ namespace CppCLRWinFormsProject {
         void RefreshMap()
         {
             mapHpLabel->Text = String::Format(Tr(L"map.hp"), runHp, MaxHp);
-            mapPanel->Invalidate();
+            mapCanvas->Invalidate();
         }
 
         void OnMapMouseMove(Object^ sender, MouseEventArgs^ e)
@@ -363,8 +386,8 @@ namespace CppCLRWinFormsProject {
             if (n != nullptr && !IsSelectable(n)) n = nullptr;
             if (n != hoverNode) {
                 hoverNode = n;
-                mapPanel->Cursor = (n != nullptr) ? Cursors::Hand : Cursors::Default;
-                mapPanel->Invalidate();
+                mapCanvas->Cursor = (n != nullptr) ? Cursors::Hand : Cursors::Default;
+                mapCanvas->Invalidate();
             }
         }
 
@@ -380,7 +403,7 @@ namespace CppCLRWinFormsProject {
             currentNode = node;
             node->Visited = true;
             hoverNode = nullptr;
-            mapPanel->Cursor = Cursors::Default;
+            mapCanvas->Cursor = Cursors::Default;
 
             if (node->Type == CardDuel::MapNodeType::Rest) {
                 int before = runHp;
@@ -469,7 +492,7 @@ namespace CppCLRWinFormsProject {
             array<CardDuel::MapNodeType>^ legend = gcnew array<CardDuel::MapNodeType>{
                 CardDuel::MapNodeType::Battle, CardDuel::MapNodeType::Elite,
                     CardDuel::MapNodeType::Rest, CardDuel::MapNodeType::Boss };
-            int lx = this->ClientSize.Width - 170;
+            int lx = mapCanvas->ClientSize.Width / 2 + 3 * NodeSpacing();
             for (int i = 0; i < legend->Length; ++i) {
                 int ly = 150 + i * 34;
                 SolidBrush^ fb = gcnew SolidBrush(NodeFill(legend[i]));
@@ -716,7 +739,7 @@ namespace CppCLRWinFormsProject {
             display->Image = cardBackImage;
             display->Text = cardBackImage == nullptr ? L"?" : L"";
             display->ImageAlign = ContentAlignment::MiddleCenter;
-            display->BackColor = panel;
+            display->BackColor = Color::Transparent;
             display->Visible = true;
         }
 
@@ -734,7 +757,7 @@ namespace CppCLRWinFormsProject {
         {
             display->Image = nullptr;
             display->Text = L"";
-            display->BackColor = panel;
+            display->BackColor = Color::Transparent;
             display->Visible = false;
         }
 
@@ -906,63 +929,60 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(battleInfoLabel);
 
             // ===== LEFT: arena (22,62)-(722,482) =====
-            Panel^ arena = MakePanel(22, 62, 700, 420);
+            // 所有場上元件都是 arena 的子控制項（座標為相對座標），
+            // 透明的 Label 才會透出桌面圖，而不是一塊色塊。
+            Panel^ arena = gcnew BufferedPanel();
+            arena->Location = Point(22, 62);
+            arena->Size = Drawing::Size(700, 420);
+            arena->BorderStyle = BorderStyle::FixedSingle;
+            arena->BackColor = bg;
             arena->BackgroundImage = battleTableImage;
             arena->BackgroundImageLayout = ImageLayout::Stretch;
             this->Controls->Add(arena);
 
-            roundLabel = MakeLabel(L"", 287, 72, 170, 28, 13, gold, true);
-            roundLabel->BackColor = panel;
+            roundLabel = MakeLabel(L"", 265, 10, 170, 28, 13, gold, true);
             roundLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            cpuHpLabel = MakeLabel(L"", 510, 72, 190, 28, 14, Color::FromArgb(241, 115, 126), true);
-            cpuHpLabel->BackColor = panel;
-
-            cpuCardDisplay = MakeLabel(L"", 334, 118, 75, 105, 12, Color::White, true);
-            cpuCardDisplay->BackColor = panel;
-            cpuCardDisplay->BorderStyle = BorderStyle::None;
-            cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
-            cpuCardDisplay->Visible = false;
-
-            resultLabel = MakeLabel(L"", 112, 232, 520, 28, 12, gold, true);
-            resultLabel->BackColor = panel;
-            resultLabel->TextAlign = ContentAlignment::MiddleCenter;
-
-            // Secondary message line: item effects, CPU item use, and shield blocks.
-            statusLabel = MakeLabel(L"", 62, 260, 620, 20, 9.5f, muted, true);
-            statusLabel->BackColor = panel;
-            statusLabel->TextAlign = ContentAlignment::MiddleCenter;
-
-            playerCardDisplay = MakeLabel(L"", 334, 284, 75, 105, 12, Color::White, true);
-            playerCardDisplay->BackColor = panel;
-            playerCardDisplay->BorderStyle = BorderStyle::None;
-            playerCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
-            playerCardDisplay->Visible = false;
-
-            playerHpLabel = MakeLabel(L"", 42, 436, 280, 26, 14, Color::FromArgb(128, 218, 160), true);
-            playerHpLabel->BackColor = panel;
-
-            this->Controls->Add(roundLabel);
-            this->Controls->Add(cpuHpLabel);
-            this->Controls->Add(cpuCardDisplay);
-            this->Controls->Add(resultLabel);
-            this->Controls->Add(statusLabel);
-            this->Controls->Add(playerCardDisplay);
-            this->Controls->Add(playerHpLabel);
-
-            playerHpBar = gcnew BufferedPanel();
-            playerHpBar->Location = Point(42, 466);
-            playerHpBar->Size = Drawing::Size(280, 10);
-            playerHpBar->BackColor = panel;
-            playerHpBar->Paint += gcnew PaintEventHandler(this, &Form1::DrawHpBar);
-            this->Controls->Add(playerHpBar);
+            cpuHpLabel = MakeLabel(L"", 488, 10, 190, 28, 14, Color::FromArgb(241, 115, 126), true);
 
             cpuHpBar = gcnew BufferedPanel();
-            cpuHpBar->Location = Point(510, 102);
+            cpuHpBar->Location = Point(488, 40);
             cpuHpBar->Size = Drawing::Size(190, 10);
             cpuHpBar->BackColor = panel;
             cpuHpBar->Paint += gcnew PaintEventHandler(this, &Form1::DrawHpBar);
-            this->Controls->Add(cpuHpBar);
+
+            cpuCardDisplay = MakeLabel(L"", 312, 56, 75, 105, 12, Color::White, true);
+            cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
+            cpuCardDisplay->Visible = false;
+
+            resultLabel = MakeLabel(L"", 90, 170, 520, 28, 12, gold, true);
+            resultLabel->TextAlign = ContentAlignment::MiddleCenter;
+
+            // 次要訊息：加高成 40，長訊息可換行，不會被切掉或壓到下面的牌
+            statusLabel = MakeLabel(L"", 40, 198, 620, 40, 9.5f, muted, true);
+            statusLabel->TextAlign = ContentAlignment::TopCenter;
+
+            playerCardDisplay = MakeLabel(L"", 312, 246, 75, 105, 12, Color::White, true);
+            playerCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
+            playerCardDisplay->Visible = false;
+
+            playerHpLabel = MakeLabel(L"", 20, 374, 280, 26, 14, Color::FromArgb(128, 218, 160), true);
+
+            playerHpBar = gcnew BufferedPanel();
+            playerHpBar->Location = Point(20, 404);
+            playerHpBar->Size = Drawing::Size(280, 10);
+            playerHpBar->BackColor = panel;
+            playerHpBar->Paint += gcnew PaintEventHandler(this, &Form1::DrawHpBar);
+
+            arena->Controls->Add(roundLabel);
+            arena->Controls->Add(cpuHpLabel);
+            arena->Controls->Add(cpuHpBar);
+            arena->Controls->Add(cpuCardDisplay);
+            arena->Controls->Add(resultLabel);
+            arena->Controls->Add(statusLabel);
+            arena->Controls->Add(playerCardDisplay);
+            arena->Controls->Add(playerHpLabel);
+            arena->Controls->Add(playerHpBar);
 
             // ===== LEFT: hand (y 498-636) =====
             Label^ handTitle = MakeLabel(L"", 28, 498, 450, 22, 10, muted, true);
@@ -987,51 +1007,42 @@ namespace CppCLRWinFormsProject {
 
             // ===== RIGHT: opponent hand (744,62)-(1098,232) =====
             Panel^ portraitPanel = MakePanel(744, 62, 354, 170);
-            portraitPanel->BackColor = portraitColor;
+            portraitPanel->BackColor = bg;               // 與視窗同色，不再有色塊
             this->Controls->Add(portraitPanel);
 
-            Label^ portraitCaption = MakeLabel(L"", 758, 70, 326, 18, 9, gold, true);
+            Label^ portraitCaption = MakeLabel(L"", 14, 8, 326, 18, 9, gold, true);
             RegisterLocalizedKey(portraitCaption, L"ui.opponent.hand");
-            portraitCaption->BackColor = portraitColor;
             portraitCaption->TextAlign = ContentAlignment::MiddleCenter;
-            this->Controls->Add(portraitCaption);
+            portraitPanel->Controls->Add(portraitCaption);
 
-            cpuEnemyDisplay = MakeLabel(L"", 760, 98, 64, 112, 9, Color::White, false);
-            cpuEnemyDisplay->BackColor = portraitColor;
+            cpuEnemyDisplay = MakeLabel(L"", 16, 36, 64, 112, 9, Color::White, false);
             cpuEnemyDisplay->ImageAlign = ContentAlignment::MiddleCenter;
             cpuEnemyDisplay->TextAlign = ContentAlignment::MiddleCenter;
             if (enemyImages != nullptr && enemyImages[0] != nullptr)
                 cpuEnemyDisplay->Image = enemyImages[0];
-            this->Controls->Add(cpuEnemyDisplay);
+            portraitPanel->Controls->Add(cpuEnemyDisplay);
 
             cpuHandFanPanel = gcnew Panel();
-            cpuHandFanPanel->Location = Point(824, 94);
+            cpuHandFanPanel->Location = Point(80, 32);
             cpuHandFanPanel->Size = Drawing::Size(260, 132);
-            cpuHandFanPanel->BackColor = portraitColor;
+            cpuHandFanPanel->BackColor = Color::Transparent;
             cpuHandFanPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawCpuHandFan);
-            this->Controls->Add(cpuHandFanPanel);
+            portraitPanel->Controls->Add(cpuHandFanPanel);
 
             // ===== RIGHT: used cards (744,244)-(1098,620) =====
             Panel^ logPanel = MakePanel(744, 244, 354, 376);
+            logPanel->BackColor = bg;
             this->Controls->Add(logPanel);
-            Label^ logTitle = MakeLabel(L"", 752, 252, 338, 22, 10, gold, true);
-            RegisterLocalizedKey(logTitle, L"ui.used.cards");
-            logTitle->BackColor = panel;
-            logTitle->TextAlign = ContentAlignment::MiddleCenter;
-            this->Controls->Add(logTitle);
 
-            battleLog = gcnew TextBox();
-            battleLog->Multiline = true;
-            battleLog->ReadOnly = true;
-            battleLog->ScrollBars = ScrollBars::None;
-            battleLog->BorderStyle = BorderStyle::None;
-            battleLog->BackColor = Color::FromArgb(35, 24, 27);
-            battleLog->ForeColor = Color::FromArgb(226, 205, 179);
+            Label^ logTitle = MakeLabel(L"", 8, 8, 338, 22, 10, gold, true);
+            RegisterLocalizedKey(logTitle, L"ui.used.cards");
+            logTitle->TextAlign = ContentAlignment::MiddleCenter;
+            logPanel->Controls->Add(logTitle);
+
+            battleLog = MakeLabel(L"", 14, 36, 326, 328, 10, Color::FromArgb(226, 205, 179), true);
             battleLog->Font = gcnew Drawing::Font(L"Consolas", 10, FontStyle::Bold);
-            battleLog->Location = Point(758, 280);
-            battleLog->Size = Drawing::Size(326, 328);
-            battleLog->TabStop = false;
-            this->Controls->Add(battleLog);
+            battleLog->TextAlign = ContentAlignment::TopLeft;
+            logPanel->Controls->Add(battleLog);
 
             // ===== RIGHT: item box button, aligned with PLAY CARD row =====
             itemBoxButton = MakeButton(L"", 1042, 652, 56, 54, gold, Color::FromArgb(28, 28, 32));
@@ -1508,14 +1519,15 @@ namespace CppCLRWinFormsProject {
         void UpdateDeckTracker()
         {
             if (battleLog == nullptr) return;
-
             if (usedCardHistory->Count == 0) {
                 battleLog->Text = Tr(L"ui.cards.none");
                 return;
             }
-
+            int maxLines = 18;
+            int start = Math::Max(0, usedCardHistory->Count - maxLines);
             String^ view = L"";
-            for each (array<int> ^ entry in usedCardHistory) {
+            for (int k = start; k < usedCardHistory->Count; ++k) {
+                array<int>^ entry = usedCardHistory[k];
                 if (entry[1] < 0)
                     view += Tr(L"ui.round.marker") + L"\r\n";
                 else
@@ -1525,8 +1537,6 @@ namespace CppCLRWinFormsProject {
                         CardName(static_cast<CardType>(entry[2]))) + L"\r\n";
             }
             battleLog->Text = view;
-            battleLog->SelectionStart = battleLog->Text->Length;
-            battleLog->ScrollToCaret();
         }
 
         void UpdateInterface()
