@@ -207,15 +207,11 @@ namespace CppCLRWinFormsProject {
             bool isPlayer = (bar == playerHpBar);
             int hp = isPlayer ? playerHp : cpuHp;
             Color c = isPlayer ? Color::FromArgb(128, 218, 160) : Color::FromArgb(241, 115, 126);
-            int gap = 2;
-            float segW = (bar->Width - gap * (MaxHp - 1)) / (float)MaxHp;
             SolidBrush^ on = gcnew SolidBrush(c);
-            SolidBrush^ off = gcnew SolidBrush(Color::FromArgb(70, 48, 50));
-            for (int i = 0; i < MaxHp; ++i)
-                e->Graphics->FillRectangle(i < hp ? on : off,
-                    i * (segW + gap), 0.0f, segW, (float)bar->Height);
+            int fillWidth = (int)(bar->Width * hp / (float)MaxHp);
+            if (fillWidth > 0)
+                e->Graphics->FillRectangle(on, 0, 0, fillWidth, bar->Height);
             delete on;
-            delete off;
         }
 
         // ------------------------------------------------------------------
