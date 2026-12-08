@@ -31,6 +31,8 @@ namespace CppCLRWinFormsProject {
             muted = Color::FromArgb(205, 169, 139);
             LoadCardImages();
             LoadEnemyImages();
+            wizardAvatarImage = LoadScaledAsset(L"Assets\\UI\\wizard_avatar.png", 48, 48);
+            inventoryBagImage = LoadScaledAsset(L"Assets\\UI\\inventory_bag.png", 40, 40);
             InitializeGame();
             BuildInterface();
             BuildHomeScreen();
@@ -47,6 +49,8 @@ namespace CppCLRWinFormsProject {
                     if (cardImages[i] != nullptr) delete cardImages[i];
             if (cardBackImage != nullptr) delete cardBackImage;
             if (fanBackImage != nullptr) delete fanBackImage;
+            if (wizardAvatarImage != nullptr) delete wizardAvatarImage;
+            if (inventoryBagImage != nullptr) delete inventoryBagImage;
             if (enemyImages != nullptr)
                 for (int i = 0; i < enemyImages->Length; ++i)
                     if (enemyImages[i] != nullptr) delete enemyImages[i];
@@ -92,6 +96,8 @@ namespace CppCLRWinFormsProject {
         Bitmap^ cardBackImage;
         Bitmap^ fanBackImage;
         array<Bitmap^>^ enemyImages;
+        Bitmap^ wizardAvatarImage;
+        Bitmap^ inventoryBagImage;
         Label^ cpuEnemyDisplay;
 
         Label^ playerHpLabel;
@@ -253,10 +259,12 @@ namespace CppCLRWinFormsProject {
             mapAvatarLabel = MakeLabel(L"", 28, 16, 48, 48, 12, gold, true);
             mapAvatarLabel->BackColor = Color::FromArgb(43, 32, 52);
             mapAvatarLabel->BorderStyle = BorderStyle::FixedSingle;
-            mapAvatarLabel->Paint += gcnew PaintEventHandler(this, &Form1::DrawWizardAvatar);
+            mapAvatarLabel->Image = wizardAvatarImage;
+            mapAvatarLabel->ImageAlign = ContentAlignment::MiddleCenter;
             mapHpLabel = MakeLabel(L"", 86, 22, 220, 28, 13, Color::FromArgb(128, 218, 160), true);
             mapBagButton = MakeButton(L"", this->ClientSize.Width - 112, 16, 82, 48, panel2, gold);
-            mapBagButton->Paint += gcnew PaintEventHandler(this, &Form1::DrawBagIcon);
+            mapBagButton->Image = inventoryBagImage;
+            mapBagButton->ImageAlign = ContentAlignment::MiddleCenter;
             mapBagButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
             if (itemToolTip != nullptr) itemToolTip->SetToolTip(mapBagButton, L"Inventory");
             mapPanel->Controls->Add(title);
@@ -1026,7 +1034,8 @@ namespace CppCLRWinFormsProject {
 
             // ===== RIGHT: item box button, aligned with PLAY CARD row =====
             itemBoxButton = MakeButton(L"", 1042, 652, 56, 54, gold, Color::FromArgb(28, 28, 32));
-            itemBoxButton->Paint += gcnew PaintEventHandler(this, &Form1::DrawBagIcon);
+            itemBoxButton->Image = inventoryBagImage;
+            itemBoxButton->ImageAlign = ContentAlignment::MiddleCenter;
             itemBoxButton->Click += gcnew EventHandler(this, &Form1::OnItemBoxClick);
             if (itemToolTip != nullptr) itemToolTip->SetToolTip(itemBoxButton, L"Inventory");
             this->Controls->Add(itemBoxButton);
