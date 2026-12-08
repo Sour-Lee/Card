@@ -281,8 +281,6 @@ namespace CppCLRWinFormsProject {
             mapPanel->Visible = false;
             this->Controls->Add(mapPanel);
         }
-
-
         bool IsSelectable(CardDuel::MapNode^ n)
         {
             if (currentNode == nullptr) return n->Floor == 0;
