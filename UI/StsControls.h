@@ -128,7 +128,7 @@ namespace CardDuel
 
         virtual void OnPaint(PaintEventArgs^ e) override
         {
-            if (Bare) Button::OnPaintBackground(e);
+            Button::OnPaintBackground(e);
             Graphics^ g = e->Graphics;
             g->SmoothingMode = SmoothingMode::AntiAlias;
             g->PixelOffsetMode = PixelOffsetMode::Half;
