@@ -63,6 +63,7 @@ namespace CardDuel
         Add(L"ui.start",        L"開始遊戲", L"Start Game");
         Add(L"ui.newgame",      L"重新開始", L"New Game");
         Add(L"ui.settings",     L"設定", L"Settings");
+        Add(L"ui.deck",         L"卡組", L"Deck");
         Add(L"ui.back",         L"返回", L"Back");
         Add(L"ui.playcard",     L"出牌", L"Play Card");
         Add(L"ui.difficulty",   L"難度", L"Difficulty");

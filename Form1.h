@@ -133,6 +133,7 @@ namespace CppCLRWinFormsProject {
         Button^ playCardButton;
         Button^ settingsButton;
         Button^ itemBoxButton;
+        Button^ deckButton;
         Button^ itemBoxCloseButton;
         Panel^ itemBoxPanel;
         ToolTip^ itemToolTip;
@@ -162,6 +163,7 @@ namespace CppCLRWinFormsProject {
         Label^ mapAvatarLabel;
         Button^ mapBagButton;
         Button^ mapSettingsButton;
+        Button^ mapDeckButton;
         Label^ mapStatusLabel;
         Button^ resultAgainButton;
         Button^ resultContinueButton;
@@ -377,13 +379,19 @@ namespace CppCLRWinFormsProject {
             mapStatusLabel = MakeLabel(L"", 300, 14, 520, 32, 11, muted, true);
             mapStatusLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            CardDuel::StsButton^ mapSettings = MakeButton(L"", formW - 190, 12, 100, 36, panel2, Color::White);
+            CardDuel::StsButton^ mapDeck = MakeButton(L"", formW - 300, 12, 100, 36, panel2, Color::White);
+            RegisterLocalizedKey(mapDeck, L"ui.deck");
+            mapDeck->Anchor = AnchorStyles::Top | AnchorStyles::Right;
+            mapDeck->Click += gcnew EventHandler(this, &Form1::OnDeckClick);
+            mapDeckButton = mapDeck;
+
+            CardDuel::StsButton^ mapSettings = MakeButton(L"", formW - 110, 12, 100, 36, panel2, Color::White);
             RegisterLocalizedKey(mapSettings, L"ui.settings");
             mapSettings->Anchor = AnchorStyles::Top | AnchorStyles::Right;
             mapSettings->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
             mapSettingsButton = mapSettings;
 
-            CardDuel::StsButton^ bag = MakeButton(L"", formW - 80, 8, 64, 44, gold, Color::FromArgb(28, 28, 32));
+            CardDuel::StsButton^ bag = MakeButton(L"", formW - 190, 8, 64, 44, gold, Color::FromArgb(28, 28, 32));
             bag->Image = inventoryBagImage;
             bag->BagFallback = true;
             bag->Anchor = AnchorStyles::Top | AnchorStyles::Right;
@@ -394,8 +402,9 @@ namespace CppCLRWinFormsProject {
             mapHeaderPanel->Controls->Add(mapAvatarLabel);
             mapHeaderPanel->Controls->Add(mapHpLabel);
             mapHeaderPanel->Controls->Add(mapStatusLabel);
-            mapHeaderPanel->Controls->Add(mapSettingsButton);
+            mapHeaderPanel->Controls->Add(mapDeckButton);
             mapHeaderPanel->Controls->Add(mapBagButton);
+            mapHeaderPanel->Controls->Add(mapSettingsButton);
             mapViewport->Controls->Add(mapCanvas);
             mapPanel->Controls->Add(mapViewport);
             mapPanel->Controls->Add(mapHeaderPanel);
@@ -1094,6 +1103,7 @@ namespace CppCLRWinFormsProject {
             topBar = gcnew BufferedPanel();
             topBar->Location = Point(0, 0);
             topBar->Size = Drawing::Size(formW, 60);
+            topBar->Anchor = AnchorStyles::Top | AnchorStyles::Left | AnchorStyles::Right;
             topBar->Paint += gcnew PaintEventHandler(this, &Form1::DrawTopBar);
             this->Controls->Add(topBar);
 
@@ -1104,18 +1114,25 @@ namespace CppCLRWinFormsProject {
             battleAvatar->ImageAlign = ContentAlignment::MiddleCenter;
             topBar->Controls->Add(battleAvatar);
 
-            battleInfoLabel = MakeLabel(L"", 80, 14, 840, 32, 12, gold, true);
+            battleInfoLabel = MakeLabel(L"", 80, 14, 720, 32, 12, gold, true);
             battleInfoLabel->TextAlign = ContentAlignment::MiddleCenter;
             topBar->Controls->Add(battleInfoLabel);
 
-            CardDuel::StsButton^ settingsBtn = MakeButton(L"", formW - 190, 12, 100, 36, panel2, Color::White);
+            CardDuel::StsButton^ deckBtn = MakeButton(L"", formW - 300, 12, 100, 36, panel2, Color::White);
+            RegisterLocalizedKey(deckBtn, L"ui.deck");
+            deckBtn->Anchor = AnchorStyles::Top | AnchorStyles::Right;
+            deckBtn->Click += gcnew EventHandler(this, &Form1::OnDeckClick);
+            deckButton = deckBtn;
+            topBar->Controls->Add(deckButton);
+
+            CardDuel::StsButton^ settingsBtn = MakeButton(L"", formW - 110, 12, 100, 36, panel2, Color::White);
             RegisterLocalizedKey(settingsBtn, L"ui.settings");
             settingsBtn->Anchor = AnchorStyles::Top | AnchorStyles::Right;
             settingsBtn->Click += gcnew EventHandler(this, &Form1::OnSettingsClick);
             settingsButton = settingsBtn;
             topBar->Controls->Add(settingsButton);
 
-            CardDuel::StsButton^ bagBtn = MakeButton(L"", formW - 80, 8, 64, 44, gold, Color::FromArgb(28, 28, 32));
+            CardDuel::StsButton^ bagBtn = MakeButton(L"", formW - 190, 8, 64, 44, gold, Color::FromArgb(28, 28, 32));
             bagBtn->Image = inventoryBagImage;
             bagBtn->BagFallback = true;
             bagBtn->Anchor = AnchorStyles::Top | AnchorStyles::Right;
@@ -1497,6 +1514,12 @@ namespace CppCLRWinFormsProject {
         {
             settingsPanel->Visible = !settingsPanel->Visible;
             if (settingsPanel->Visible) settingsPanel->BringToFront();
+        }
+
+        void OnDeckClick(Object^ sender, EventArgs^ e)
+        {
+            if (settingsPanel != nullptr) settingsPanel->Visible = false;
+            ShowInitialCompositionScreen();
         }
 
         void OnSettingsBackClick(Object^ sender, EventArgs^ e)
