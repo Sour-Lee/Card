@@ -32,6 +32,7 @@ namespace CppCLRWinFormsProject {
             panel2 = Color::FromArgb(67, 39, 39); gold = Color::FromArgb(226, 177, 112);
             muted = Color::FromArgb(205, 169, 139);
             LoadCardImages();
+            enemyFileImages = gcnew Dictionary<String^, Bitmap^>();
             LoadEnemyImages();
             dungeonBackgroundImage = LoadAsset(L"Assets\\Backgrounds\\dungeon_bg.png");
             battleTableImage = LoadAsset(L"Assets\\Backgrounds\\battle_table.png");
@@ -65,6 +66,9 @@ namespace CppCLRWinFormsProject {
             if (enemyImages != nullptr)
                 for (int i = 0; i < enemyImages->Length; ++i)
                     if (enemyImages[i] != nullptr) delete enemyImages[i];
+            if (enemyFileImages != nullptr)
+                for each (KeyValuePair<String^, Bitmap^> kv in enemyFileImages)
+                    if (kv.Value != nullptr) delete kv.Value;
         }
 
     private:
@@ -109,6 +113,7 @@ namespace CppCLRWinFormsProject {
         Bitmap^ cardBackImage;
         Bitmap^ fanBackImage;
         array<Bitmap^>^ enemyImages;
+        Dictionary<String^, Bitmap^>^ enemyFileImages;
         Bitmap^ wizardAvatarImage;
         Bitmap^ wizardBigImage;
         Bitmap^ inventoryBagImage;
@@ -166,7 +171,6 @@ namespace CppCLRWinFormsProject {
         Button^ mapDeckButton;
         Label^ mapStatusLabel;
         Button^ resultAgainButton;
-        Button^ resultContinueButton;
         int runHp;
         int enemySpriteIndex;
         int runDifficulty;
@@ -706,23 +710,19 @@ namespace CppCLRWinFormsProject {
             if (node->Type == CardDuel::MapNodeType::Boss)
                 currentEnemy = CardDuel::EnemyDatabase::GetBoss();
             else if (node->Type == CardDuel::MapNodeType::Elite)
-                currentEnemy = CardDuel::EnemyDatabase::GetElite();
+                currentEnemy = CardDuel::EnemyDatabase::GetRandomElite(rng);
             else
                 currentEnemy = CardDuel::EnemyDatabase::GetRandomNormal(rng);
             enemySpriteIndex = currentEnemy->SpriteIndex;
-            if (cpuEnemyDisplay != nullptr && enemyImages != nullptr && enemyImages[enemySpriteIndex] != nullptr)
-                cpuEnemyDisplay->Image = enemyImages[enemySpriteIndex];
+            if (cpuEnemyDisplay != nullptr) {
+                Bitmap^ img = GetEnemyImage(currentEnemy);
+                if (img != nullptr) cpuEnemyDisplay->Image = img;
+            }
             StartNewGame();
             ResetBoardDisplay();
             ShowInitialCompositionScreen();
         }
 
-        void OnResultContinue(Object^ sender, EventArgs^ e)
-        {
-            runHp = playerHp;
-            resultPanel->Visible = false;
-            ShowRewardScreen();
-        }
 
         // ------------------------------------------------------------------
         // Game setup
@@ -900,6 +900,38 @@ namespace CppCLRWinFormsProject {
             delete sheet;
         }
 
+        // Fit a single enemy image into 176x176, keeping aspect ratio.
+        Bitmap^ LoadEnemyFileImage(String^ fileName)
+        {
+            Bitmap^ source = LoadAsset(L"Assets\\Enemies\\" + fileName);
+            if (source == nullptr) return nullptr;
+            const int box = 176;
+            float scale = Math::Min((float)box / source->Width, (float)box / source->Height);
+            int w = Math::Max(1, (int)(source->Width * scale));
+            int h = Math::Max(1, (int)(source->Height * scale));
+            Bitmap^ fitted = gcnew Bitmap(box, box);
+            Graphics^ g = Graphics::FromImage(fitted);
+            g->Clear(Color::Transparent);
+            g->InterpolationMode = Drawing2D::InterpolationMode::NearestNeighbor;
+            g->PixelOffsetMode = Drawing2D::PixelOffsetMode::Half;
+            g->DrawImage(source, Rectangle((box - w) / 2, box - h, w, h)); // bottom-aligned
+            delete g;
+            delete source;
+            return fitted;
+        }
+
+        Bitmap^ GetEnemyImage(CardDuel::EnemyData^ enemy)
+        {
+            if (enemy->ImageFile == nullptr)
+                return (enemyImages != nullptr && enemy->SpriteIndex >= 0) ? enemyImages[enemy->SpriteIndex] : nullptr;
+            Bitmap^ img;
+            if (!enemyFileImages->TryGetValue(enemy->ImageFile, img)) {
+                img = LoadEnemyFileImage(enemy->ImageFile);
+                enemyFileImages[enemy->ImageFile] = img;
+            }
+            return img;
+        }
+
         void ShowCardBackImage(Label^ display)
         {
             display->Image = cardBackImage;
@@ -1030,12 +1062,12 @@ namespace CppCLRWinFormsProject {
             rewardDescLabel = MakeLabel(L"", 40, 238, 440, 52, 11, Color::White, false);
             rewardDescLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            Button^ take = MakeButton(L"", 60, 308, 190, 46, gold, Color::FromArgb(28, 28, 32));
+            Button^ take = MakeButton(L"", 270, 308, 190, 46, gold, Color::FromArgb(28, 28, 32));
             RegisterLocalizedKey(take, L"reward.take");
             take->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
             take->Click += gcnew EventHandler(this, &Form1::OnRewardTake);
 
-            Button^ skip = MakeButton(L"", 270, 308, 190, 46, panel2, Color::White);
+            Button^ skip = MakeButton(L"", 60, 308, 190, 46, panel2, Color::White);
             RegisterLocalizedKey(skip, L"reward.skip");
             skip->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
             skip->Click += gcnew EventHandler(this, &Form1::OnRewardSkip);
@@ -1390,12 +1422,6 @@ namespace CppCLRWinFormsProject {
             resultAgainButton->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
             resultAgainButton->Click += gcnew EventHandler(this, &Form1::OnNewGame);
 
-            resultContinueButton = MakeButton(L"", 70, 235, 190, 52, gold, Color::FromArgb(28, 28, 32));
-            RegisterLocalizedKey(resultContinueButton, L"ui.continue");
-            resultContinueButton->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
-            resultContinueButton->Click += gcnew EventHandler(this, &Form1::OnResultContinue);
-            resultContinueButton->Visible = false;
-
             Button^ homeButton = MakeButton(L"", 300, 235, 190, 52, panel2, Color::White);
             RegisterLocalizedKey(homeButton, L"ui.return.home");
             homeButton->Font = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Bold);
@@ -1404,7 +1430,6 @@ namespace CppCLRWinFormsProject {
             resultPanel->Controls->Add(resultTitleLabel);
             resultPanel->Controls->Add(resultDetailLabel);
             resultPanel->Controls->Add(resultAgainButton);
-            resultPanel->Controls->Add(resultContinueButton);
             resultPanel->Controls->Add(homeButton);
             this->Controls->Add(resultPanel);
             resultPanel->BringToFront();
@@ -1416,17 +1441,21 @@ namespace CppCLRWinFormsProject {
 
             bool won = cpuHp <= 0;
             bool bossWin = won && currentNode != nullptr && currentNode->Type == CardDuel::MapNodeType::Boss;
-            bool midWin = won && !bossWin;
+            if (won && !bossWin) {
+                runHp = playerHp;
+                resultPanel->Visible = false;
+                ShowRewardScreen();
+                return;
+            }
 
             resultTitleLabel->Text = won ? Tr(L"ui.victory") : Tr(L"ui.defeat");
             resultTitleLabel->ForeColor = won ? Color::FromArgb(128, 218, 160) : Color::FromArgb(241, 115, 126);
-            resultDetailLabel->Text = bossWin ? Tr(L"map.run.clear")
-                : (won ? Tr(L"ui.victory.detail") : Tr(L"ui.defeat.detail"));
-            resultAgainButton->Visible = !midWin;
-            resultContinueButton->Visible = midWin;
+            resultDetailLabel->Text = bossWin ? Tr(L"map.run.clear") : Tr(L"ui.defeat.detail");
+            resultAgainButton->Visible = true;
             resultPanel->Visible = true;
             resultPanel->BringToFront();
         }
+
 
         void OnReturnHome(Object^ sender, EventArgs^ e)
         {
@@ -1815,6 +1844,7 @@ namespace CppCLRWinFormsProject {
             // gameOver stays true after a win until the next battle starts. While the map is
             // showing, do not pop the result screen again (this used to also block the map bag).
             bool onMap = mapPanel != nullptr && mapPanel->Visible;
+            if (rewardPanel != nullptr && rewardPanel->Visible) return;
             if (gameOver && !onMap) { itemBoxPanel->Visible = false; ShowEndGameScreen(); }
         }
 
