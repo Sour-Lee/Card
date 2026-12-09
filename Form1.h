@@ -174,7 +174,16 @@ namespace CppCLRWinFormsProject {
         int runHp;
         int enemySpriteIndex;
         int runDifficulty;
-        literal int RestHeal = 2;
+        literal int RestHealPercent = 30;
+        literal int MinDeckSize = 6;
+        array<int>^ runDeckCounts;                 // 索引同 CardType：0 石頭 / 1 布 / 2 剪刀
+        CardDuel::StsPanel^ restPanel;
+        CardDuel::StsPanel^ restRemovePanel;
+        CardDuel::StsButton^ restHealButton;
+        CardDuel::StsButton^ restRemoveButton;
+        array<CardDuel::StsButton^>^ restCardButtons;
+        array<Label^>^ restCountLabels;
+        Label^ restDeckLabel;
         array<String^>^ itemAssetFiles;
         Panel^ rewardPanel;
         Label^ rewardIconLabel;
@@ -509,6 +518,8 @@ namespace CppCLRWinFormsProject {
 
         void OnMapMouseMove(Object^ sender, MouseEventArgs^ e)
         {
+            if ((restPanel != nullptr && restPanel->Visible) ||
+                (restRemovePanel != nullptr && restRemovePanel->Visible)) return;
             CardDuel::MapNode^ n = NodeAt(e->Location);
             if (n != nullptr && !IsSelectable(n)) n = nullptr;
             if (n != hoverNode) {
@@ -520,6 +531,8 @@ namespace CppCLRWinFormsProject {
 
         void OnMapMouseClick(Object^ sender, MouseEventArgs^ e)
         {
+            if ((restPanel != nullptr && restPanel->Visible) ||
+                (restRemovePanel != nullptr && restRemovePanel->Visible)) return;
             if (e->Button != System::Windows::Forms::MouseButtons::Left) return;
             CardDuel::MapNode^ n = NodeAt(e->Location);
             if (n != nullptr && IsSelectable(n)) EnterNode(n);
@@ -534,10 +547,9 @@ namespace CppCLRWinFormsProject {
             itemBoxPanel->Visible = false;
 
             if (node->Type == CardDuel::MapNodeType::Rest) {
-                int before = runHp;
-                runHp = Math::Min(MaxHp, runHp + RestHeal);
-                mapStatusLabel->Text = String::Format(Tr(L"map.rest.healed"), runHp - before);
+                mapStatusLabel->Text = L"";
                 RefreshMap();
+                ShowRestChoice();
                 return;
             }
             mapStatusLabel->Text = L"";
@@ -665,6 +677,15 @@ namespace CppCLRWinFormsProject {
             delete smallFont; delete inkBrush;
         }
 
+        int RestHealAmount() { return (MaxHp * RestHealPercent + 50) / 100; }
+        int DeckSize() { return runDeckCounts[0] + runDeckCounts[1] + runDeckCounts[2]; }
+
+        void ResetDeck()
+        {
+            runDeckCounts[0] = 3;   // Rock
+            runDeckCounts[1] = 4;   // Paper
+            runDeckCounts[2] = 3;   // Scissors
+        }
 
         void ResetInventory()
         {
@@ -678,6 +699,9 @@ namespace CppCLRWinFormsProject {
         {
             runHp = MaxHp;
             ResetInventory();
+            ResetDeck();
+            restPanel->Visible = false;
+            restRemovePanel->Visible = false;
             currentNode = nullptr;
             hoverNode = nullptr;
             gameMap = CardDuel::GameMap::Generate(rng);
@@ -693,6 +717,8 @@ namespace CppCLRWinFormsProject {
             initialCompositionPanel->Visible = false;
             rewardPanel->Visible = false;
             RefreshMap();
+            restPanel->Visible = false;
+            restRemovePanel->Visible = false;
             mapPanel->Visible = true;
             mapPanel->BringToFront();
             settingsPanel->BringToFront();
@@ -754,6 +780,8 @@ namespace CppCLRWinFormsProject {
                     L"item_shield.png", L"item_health_potion.png",
                     L"item_transformer.png", L"item_exchanger.png"
             };
+            runDeckCounts = gcnew array<int>(3);
+            ResetDeck();
             ResetInventory();
             StartNewGame();
         }
@@ -787,14 +815,16 @@ namespace CppCLRWinFormsProject {
             cpuHand->Clear();
             discardPile->Clear();
 
-            // One shared 10-card deck: 3 Rock, 3 Scissors, 4 Paper.
+            // Shared deck for this run (may have been trimmed at campfires).
             List<CardType>^ deck = gcnew List<CardType>();
-            for (int i = 0; i < 3; ++i) deck->Add(CardType::Rock);
-            for (int i = 0; i < 3; ++i) deck->Add(CardType::Scissors);
-            for (int i = 0; i < 4; ++i) deck->Add(CardType::Paper);
+            for (int t = 0; t < 3; ++t)
+                for (int i = 0; i < runDeckCounts[t]; ++i)
+                    deck->Add(static_cast<CardType>(t));
             Shuffle(deck);
+            int playerCount = deck->Count / 2;
+            if (deck->Count % 2 == 1 && rng->Next(2) == 0) ++playerCount;
             for (int i = 0; i < deck->Count; ++i)
-                (i < 5 ? playerHand : cpuHand)->Add(deck[i]);
+                (i < playerCount ? playerHand : cpuHand)->Add(deck[i]);
 
             for each (CardType card in playerHand)
                 ++playerInitialCounts[static_cast<int>(card)];
@@ -1083,6 +1113,138 @@ namespace CppCLRWinFormsProject {
             this->Controls->Add(rewardPanel);
         }
 
+        void BuildRestScreen()
+        {
+            // ---- Choice panel ----
+            restPanel = MakeModal(560, 320);
+            Label^ title = MakeLabel(L"", 30, 24, 500, 42, 22, gold, true);
+            RegisterLocalizedKey(title, L"rest.title");
+            title->TextAlign = ContentAlignment::MiddleCenter;
+            Label^ hint = MakeLabel(L"", 30, 72, 500, 26, 11, muted, true);
+            RegisterLocalizedKey(hint, L"rest.hint");
+            hint->TextAlign = ContentAlignment::MiddleCenter;
+
+            restHealButton = MakeButton(L"", 40, 120, 225, 120, panel2, Color::White);
+            restHealButton->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
+            restHealButton->Click += gcnew EventHandler(this, &Form1::OnRestHeal);
+
+            restRemoveButton = MakeButton(L"", 295, 120, 225, 120, panel2, Color::White);
+            restRemoveButton->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
+            restRemoveButton->Click += gcnew EventHandler(this, &Form1::OnRestRemoveOpen);
+
+            restPanel->Controls->Add(title);
+            restPanel->Controls->Add(hint);
+            restPanel->Controls->Add(restHealButton);
+            restPanel->Controls->Add(restRemoveButton);
+            restPanel->Visible = false;
+            this->Controls->Add(restPanel);
+
+            // ---- Pick-a-card-to-remove panel ----
+            restRemovePanel = MakeModal(560, 390);
+            Label^ rtitle = MakeLabel(L"", 30, 20, 500, 40, 20, gold, true);
+            RegisterLocalizedKey(rtitle, L"rest.remove.title");
+            rtitle->TextAlign = ContentAlignment::MiddleCenter;
+            restRemovePanel->Controls->Add(rtitle);
+
+            restDeckLabel = MakeLabel(L"", 30, 60, 500, 24, 11, muted, true);
+            restDeckLabel->TextAlign = ContentAlignment::MiddleCenter;
+            restRemovePanel->Controls->Add(restDeckLabel);
+
+            restCardButtons = gcnew array<CardDuel::StsButton^>(3);
+            restCountLabels = gcnew array<Label^>(3);
+            for (int i = 0; i < 3; ++i) {
+                int x = 60 + i * 165;
+                restCardButtons[i] = MakeButton(L"", x, 92, 110, 150, panel2, Color::White);
+                restCardButtons[i]->Bare = true;
+                restCardButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
+                restCardButtons[i]->Image = handCardImages[i];
+                restCardButtons[i]->Tag = i;
+                restCardButtons[i]->Click += gcnew EventHandler(this, &Form1::OnRestCardPick);
+                restRemovePanel->Controls->Add(restCardButtons[i]);
+
+                restCountLabels[i] = MakeLabel(L"", x, 248, 110, 26, 12, Color::White, true);
+                restCountLabels[i]->TextAlign = ContentAlignment::MiddleCenter;
+                restRemovePanel->Controls->Add(restCountLabels[i]);
+            }
+
+            Button^ back = MakeButton(L"", 180, 300, 200, 44, panel2, Color::White);
+            RegisterLocalizedKey(back, L"ui.back");
+            back->Click += gcnew EventHandler(this, &Form1::OnRestRemoveBack);
+            restRemovePanel->Controls->Add(back);
+            restRemovePanel->Visible = false;
+            this->Controls->Add(restRemovePanel);
+        }
+
+        void RefreshRestPanel()
+        {
+            if (restPanel == nullptr) return;
+            restHealButton->Text = Tr(L"rest.heal") + L"\r\n" +
+                String::Format(Tr(L"rest.heal.desc"), RestHealPercent, RestHealAmount());
+
+            bool canRemove = DeckSize() > MinDeckSize;
+            restRemoveButton->Enabled = canRemove;
+            restRemoveButton->Text = Tr(L"rest.remove") + L"\r\n" +
+                (canRemove ? String::Format(Tr(L"rest.remove.desc"), DeckSize())
+                    : String::Format(Tr(L"rest.remove.min"), MinDeckSize));
+            restHealButton->Invalidate();
+            restRemoveButton->Invalidate();
+
+            restDeckLabel->Text = String::Format(Tr(L"rest.deck.size"), DeckSize());
+            for (int i = 0; i < 3; ++i) {
+                restCardButtons[i]->Text = restCardButtons[i]->Image == nullptr
+                    ? CardCountName(i) : L"";
+                restCardButtons[i]->Enabled = canRemove && runDeckCounts[i] > 0;
+                restCardButtons[i]->Invalidate();
+                restCountLabels[i]->Text = String::Format(L"x{0}", runDeckCounts[i]);
+            }
+        }
+
+        String^ CardCountName(int type) { return CardName(static_cast<CardType>(type)); }
+
+        void ShowRestChoice()
+        {
+            RefreshRestPanel();
+            restRemovePanel->Visible = false;
+            restPanel->Visible = true;
+            restPanel->BringToFront();
+            settingsPanel->BringToFront();
+        }
+
+        void OnRestHeal(Object^ sender, EventArgs^ e)
+        {
+            int before = runHp;
+            runHp = Math::Min(MaxHp, runHp + RestHealAmount());
+            mapStatusLabel->Text = String::Format(Tr(L"map.rest.healed"), runHp - before);
+            restPanel->Visible = false;
+            RefreshMap();
+        }
+
+        void OnRestRemoveOpen(Object^ sender, EventArgs^ e)
+        {
+            restPanel->Visible = false;
+            RefreshRestPanel();
+            restRemovePanel->Visible = true;
+            restRemovePanel->BringToFront();
+            settingsPanel->BringToFront();
+        }
+
+        void OnRestRemoveBack(Object^ sender, EventArgs^ e)
+        {
+            ShowRestChoice();
+        }
+
+        void OnRestCardPick(Object^ sender, EventArgs^ e)
+        {
+            Button^ button = safe_cast<Button^>(sender);
+            int t = safe_cast<int>(button->Tag);
+            if (runDeckCounts[t] <= 0 || DeckSize() <= MinDeckSize) return;
+            --runDeckCounts[t];
+            mapStatusLabel->Text = String::Format(Tr(L"rest.removed"),
+                CardName(static_cast<CardType>(t)), DeckSize());
+            restRemovePanel->Visible = false;
+            RefreshMap();
+        }
+
         void RefreshRewardText()
         {
             rewardNameLabel->Text = ItemName(rewardItem);
@@ -1096,6 +1258,7 @@ namespace CppCLRWinFormsProject {
             rewardIconLabel->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssetFiles[rewardItem], 80, 80);
             if (old != nullptr) delete old;
             RefreshRewardText();
+            if (restPanel != nullptr) RefreshRestPanel();
             rewardPanel->Visible = true;
             rewardPanel->BringToFront();
             settingsPanel->BringToFront();
@@ -1334,6 +1497,7 @@ namespace CppCLRWinFormsProject {
             BuildSettingsScreen();
             BuildResultScreen();
             BuildRewardScreen();
+            BuildRestScreen();
             BuildInitialCompositionScreen();
             BuildDifficultyScreen();
             BuildMapScreen();
@@ -1466,6 +1630,8 @@ namespace CppCLRWinFormsProject {
             if (mapPanel != nullptr) mapPanel->Visible = false;
             if (rewardPanel != nullptr) rewardPanel->Visible = false;
             if (itemBoxPanel != nullptr) itemBoxPanel->Visible = false;
+            if (restPanel != nullptr) restPanel->Visible = false;
+            if (restRemovePanel != nullptr) restRemovePanel->Visible = false;
             homePanel->Visible = true;
             homePanel->BringToFront();
         }
@@ -1562,6 +1728,30 @@ namespace CppCLRWinFormsProject {
                 if (!settingsPanel->Visible && homePanel != nullptr && homePanel->Visible) return;
                 settingsPanel->Visible = !settingsPanel->Visible;
                 if (settingsPanel->Visible) settingsPanel->BringToFront();
+                e->Handled = true;
+                return;
+            }
+
+            // Cheat: press P during a battle to win it instantly.
+            if (e->KeyCode == Keys::P) {
+                bool inBattle = !gameOver
+                    && currentNode != nullptr && currentEnemy != nullptr
+                    && !(mapPanel != nullptr && mapPanel->Visible)
+                    && !(homePanel != nullptr && homePanel->Visible)
+                    && !(difficultyPanel != nullptr && difficultyPanel->Visible)
+                    && !(rewardPanel != nullptr && rewardPanel->Visible);
+                if (!inBattle) return;
+
+                cpuHp = 0;
+                gameOver = true;
+                roundAwaitingContinue = false;
+                selectedCardIndex = -1;
+                settingsPanel->Visible = false;
+                itemBoxPanel->Visible = false;
+                initialCompositionPanel->Visible = false;
+                resultLabel->Text = Tr(L"ui.victory.line");
+                resultLabel->ForeColor = gold;
+                UpdateInterface();   // gameOver && !onMap -> ShowEndGameScreen()
                 e->Handled = true;
             }
         }

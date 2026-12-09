@@ -149,5 +149,15 @@ namespace CardDuel
         Add(L"reward.skip", L"放棄", L"Skip");
         Add(L"map.items", L"持有道具", L"Items");
         Add(L"map.floor", L"第 {0} / {1} 層", L"Floor {0} / {1}");
+        Add(L"rest.title", L"營火", L"Campfire");
+        Add(L"rest.hint", L"選擇一項：", L"Choose one:");
+        Add(L"rest.heal", L"休息", L"Rest");
+        Add(L"rest.heal.desc", L"恢復最大生命的 {0}%（+{1} HP）", L"Restore {0}% max HP (+{1} HP)");
+        Add(L"rest.remove", L"整理卡組", L"Purge a Card");
+        Add(L"rest.remove.desc", L"永久移除卡組中的一張牌（目前 {0} 張）", L"Permanently remove one card from the deck ({0} now)");
+        Add(L"rest.remove.min", L"卡組至少需保留 {0} 張", L"The deck must keep at least {0} cards");
+        Add(L"rest.remove.title", L"選擇要移除的卡牌", L"Choose a card to remove");
+        Add(L"rest.deck.size", L"目前卡組：{0} 張", L"Deck: {0} cards");
+        Add(L"rest.removed", L"已從卡組移除 {0}（剩 {1} 張）", L"Removed {0} from the deck ({1} cards left)");
     }
 }
