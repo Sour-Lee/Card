@@ -1919,6 +1919,9 @@ namespace CppCLRWinFormsProject {
 
         void OnReturnHome(Object^ sender, EventArgs^ e)
         {
+            gameOver = false;
+            roundAwaitingContinue = false;
+            selectedCardIndex = -1;
             if (resultPanel != nullptr) resultPanel->Visible = false;
             if (settingsPanel != nullptr) settingsPanel->Visible = false;
             if (difficultyPanel != nullptr) difficultyPanel->Visible = false;
