@@ -1,7 +1,7 @@
 #pragma once
 // Data/ItemData.h
 // Item identifiers and static definitions. The enum order MUST stay 0..7 because
-// button Tags, inventory arrays and cpuItems are all indexed by it.
+// button Tags and inventory arrays are all indexed by it.
 // Add new items at the END only.
 
 namespace CardDuel
@@ -63,10 +63,5 @@ namespace CardDuel
             return L"";
         }
 
-        // The CPU never peeks at hidden cards, so it cannot use these.
-        static bool CpuCanUse(ItemType t)
-        {
-            return t != ItemType::Magnifier && t != ItemType::CrystalBall;
-        }
     };
 }

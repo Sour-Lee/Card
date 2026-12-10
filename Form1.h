@@ -83,7 +83,6 @@ namespace CppCLRWinFormsProject {
         List<CardType>^ cpuHand;
         List<CardType>^ discardPile;
         array<int>^ playerItemCounts;
-        array<bool>^ cpuItems;
         array<CardDuel::StsButton^>^ handButtons;
         array<CardDuel::StsButton^>^ itemButtons;
 
@@ -100,7 +99,6 @@ namespace CppCLRWinFormsProject {
         bool gameOver;
         bool roundAwaitingContinue;
         bool playerUsedItemThisRound;
-        bool cpuUsedItemThisRound;
         bool crystalBallActive;
         array<int>^ playerHistory;
         array<int>^ usedDeckCounts;
@@ -834,7 +832,6 @@ namespace CppCLRWinFormsProject {
             cpuHand = gcnew List<CardType>();
             discardPile = gcnew List<CardType>();
             playerItemCounts = gcnew array<int>(CardDuel::ItemDatabase::Count);
-            cpuItems = gcnew array<bool>(CardDuel::ItemDatabase::Count);
             playerHistory = gcnew array<int>(3);
             usedDeckCounts = gcnew array<int>(3);
             playerInitialCounts = gcnew array<int>(3);
@@ -861,13 +858,9 @@ namespace CppCLRWinFormsProject {
             if (resultPanel != nullptr) resultPanel->Visible = false;
             if (itemBoxPanel != nullptr) itemBoxPanel->Visible = false;
             roundAwaitingContinue = false;
-            playerUsedItemThisRound = cpuUsedItemThisRound = false;
+            playerUsedItemThisRound = false;
             crystalBallActive = false;
             roundNote = L"";
-            Array::Clear(cpuItems, 0, cpuItems->Length);
-            // The CPU never peeks at hidden cards, so it cannot use these two items.
-            cpuItems[ItemIdx(ItemType::Magnifier)] = true; 
-            cpuItems[ItemIdx(ItemType::CrystalBall)] = true;
             Array::Clear(playerHistory, 0, playerHistory->Length);
             Array::Clear(usedDeckCounts, 0, usedDeckCounts->Length);
             Array::Clear(playerInitialCounts, 0, playerInitialCounts->Length);
@@ -2511,9 +2504,6 @@ namespace CppCLRWinFormsProject {
                 return;
             }
 
-            // CPU may use one item before choosing its card (may shift playerIndex).
-            CpuUseItem(playerIndex);
-
             CardType playerCard = playerHand[playerIndex];
             int cpuIndex = ChooseCpuCard();
             CardType cpuCard = cpuHand[cpuIndex];
@@ -2567,7 +2557,6 @@ namespace CppCLRWinFormsProject {
 
             ++roundNumber;
             playerUsedItemThisRound = false;
-            cpuUsedItemThisRound = false;
             crystalBallActive = false;
 
             if (playerHp <= 0 || cpuHp <= 0) {
@@ -2611,56 +2600,6 @@ namespace CppCLRWinFormsProject {
         // ------------------------------------------------------------------
         // CPU
         // ------------------------------------------------------------------
-        void CpuUseItem(int% playerIndex)
-        {
-            if (cpuUsedItemThisRound) return;
-            int pick = CardDuel::CpuAi::ChooseItem(difficulty, cpuItems, playerHand->Count,
-                cpuHand->Count, cpuHp, cpuMaxHp, rng);
-            if (pick < 0) return;
-
-            ItemType item = CardDuel::ItemDatabase::FromIndex(pick);
-            cpuItems[pick] = true;
-            cpuUsedItemThisRound = true;
-            AddNote(String::Format(Tr(L"msg.cpu.used"), ItemName(pick)));
-
-            // Indices of player cards other than the one already selected.
-            List<int>^ others = gcnew List<int>();
-            for (int i = 0; i < playerHand->Count; ++i)
-                if (i != playerIndex) others->Add(i);
-
-            switch (item) {
-            case ItemType::CardCutter: {
-                int removeIndex = others[rng->Next(others->Count)];
-                discardPile->Add(playerHand[removeIndex]);
-                playerHand->RemoveAt(removeIndex);
-                if (removeIndex < playerIndex) --playerIndex;
-                break;
-            }
-            case ItemType::Dagger:
-                cpuBonusDamage = 1;
-                break;
-            case ItemType::Shield:
-                cpuShield = 1;
-                break;
-            case ItemType::Potion:
-                cpuHp = Math::Min(cpuMaxHp, cpuHp + 1);
-                break;
-            case ItemType::Transformer: {
-                int i = rng->Next(cpuHand->Count);
-                cpuHand[i] = DifferentCard(cpuHand[i]);
-                break;
-            }
-            case ItemType::Exchanger: {
-                int pi = others[rng->Next(others->Count)];
-                int ci = rng->Next(cpuHand->Count);
-                CardType temp = playerHand[pi];
-                playerHand[pi] = cpuHand[ci];
-                cpuHand[ci] = temp;
-                break;
-            }
-            }
-        }
-
         // Choose the CPU card that does best against the weighted guess of the player's card.
 
         int ChooseCpuCard()

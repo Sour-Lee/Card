@@ -71,31 +71,5 @@ namespace CardDuel
             return BestCounter(cpuHand, weights, rng);
         }
 
-        // Returns the ItemDatabase index of the item the CPU wants to use this round, or -1 for none.
-        // cpuItems[i] == true means "already used / not usable" (same convention as Form1).
-        static int ChooseItem(int difficulty, array<bool>^ cpuItems, int playerHandCount,
-            int cpuHandCount, int cpuHp, int cpuMaxHp, Random^ rng)
-        {
-            int chance = difficulty == 0 ? 10 : (difficulty == 1 ? 25 : 40);
-            if (rng->Next(100) >= chance) return -1;
-
-            // Only items that do not need hidden information and make sense right now.
-            List<int>^ options = gcnew List<int>();
-            if (!cpuItems[ItemDatabase::Index(ItemType::CardCutter)] && playerHandCount > 1)
-                options->Add(ItemDatabase::Index(ItemType::CardCutter));
-            if (!cpuItems[ItemDatabase::Index(ItemType::Dagger)])
-                options->Add(ItemDatabase::Index(ItemType::Dagger));
-            if (!cpuItems[ItemDatabase::Index(ItemType::Shield)])
-                options->Add(ItemDatabase::Index(ItemType::Shield));
-            if (!cpuItems[ItemDatabase::Index(ItemType::Potion)] && cpuHp < cpuMaxHp)
-                options->Add(ItemDatabase::Index(ItemType::Potion));
-            if (!cpuItems[ItemDatabase::Index(ItemType::Transformer)] && cpuHandCount > 0)
-                options->Add(ItemDatabase::Index(ItemType::Transformer));
-            if (!cpuItems[ItemDatabase::Index(ItemType::Exchanger)] && playerHandCount > 1 && cpuHandCount > 0)
-                options->Add(ItemDatabase::Index(ItemType::Exchanger));
-            if (options->Count == 0) return -1;
-
-            return options[rng->Next(options->Count)];
-        }
     };
 }

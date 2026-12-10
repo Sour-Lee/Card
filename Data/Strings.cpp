@@ -90,8 +90,8 @@ namespace CardDuel
         Add(L"ui.hp.cpu", L"CPU 生命值：{0} / {1}", L"CPU HP: {0} / {1}");
         Add(L"ui.choose",       L"請從手牌選擇一張牌", L"Choose a card from your hand");
         Add(L"ui.tie",          L"平手", L"IT'S A TIE");
-        Add(L"ui.round.win",    L"你贏了這回合 ／ CPU -{0} HP", L"YOU WIN  /  CPU -{0} HP");
-        Add(L"ui.round.lose",   L"CPU 贏了這回合 ／ 你 -{0} HP", L"CPU WINS  /  YOU -{0} HP");
+        Add(L"ui.round.win",    L"你贏了這回合 ／ 對方 -{0} HP", L"YOU WIN  /  enemy -{0} HP");
+        Add(L"ui.round.lose",   L"對方 贏了這回合 ／ 你 -{0} HP", L"enemy WINS  /  YOU -{0} HP");
         Add(L"ui.victory",      L"勝利", L"VICTORY");
         Add(L"ui.defeat",       L"失敗", L"DEFEAT");
         Add(L"ui.victory.detail", L"你擊敗了 CPU 對手。", L"You defeated the CPU opponent.");
@@ -124,7 +124,6 @@ namespace CardDuel
         Add(L"msg.potion",         L"生命藥水恢復了 1 點 HP", L"Health Potion restored 1 HP");
         Add(L"msg.transformer",    L"變形器：{0} 變成了 {1}", L"Transformer changed {0} into {1}");
         Add(L"msg.exchanger",      L"交換器：隨機與對手交換了一張牌", L"Exchanger swapped one random card with the CPU");
-        Add(L"msg.cpu.used",       L"CPU 使用了道具：{0}", L"CPU used: {0}");
 
         // ---- Battle log / results (use Strings::Format) ----
         Add(L"log.damage",      L"{0} 損失 {1} 點 HP", L"{0} loses {1} HP");
