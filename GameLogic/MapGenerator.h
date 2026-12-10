@@ -6,7 +6,7 @@ namespace CardDuel
     using namespace System::Collections::Generic;
 
     // 新增的型別一律加在最後，避免改變既有數值
-    public enum class MapNodeType { Battle, Rest, Boss, Elite };
+    public enum class MapNodeType { Battle, Rest, Boss, Elite, Event, Remains };
 
     public ref class MapNode
     {
@@ -102,19 +102,24 @@ namespace CardDuel
         MapNodeType RollType(Random^ rng, MapNode^ n)
         {
             bool allowElite = n->Floor >= MinSpecialFloor;
-            // 休息層前一層不放休息點，避免連續兩個休息
             bool allowRest = n->Floor >= MinSpecialFloor && n->Floor < RestFloor - 1;
+            bool allowEvent = n->Floor >= 1;
+            bool allowRemains = n->Floor >= MinSpecialFloor;
 
-            // 與父節點同為精英/休息時不再重複出現
+            // 與父節點同類型時不再重複出現
             for each(MapNode ^ p in Nodes) {
                 if (!p->Next->Contains(n)) continue;
                 if (p->Type == MapNodeType::Elite) allowElite = false;
                 if (p->Type == MapNodeType::Rest) allowRest = false;
+                if (p->Type == MapNodeType::Event) allowEvent = false;
+                if (p->Type == MapNodeType::Remains) allowRemains = false;
             }
 
             int roll = rng->Next(100);
             if (allowElite && roll < 18) return MapNodeType::Elite;
-            if (allowRest&& roll >= 18 && roll < 40) return MapNodeType::Rest;
+            if (allowRest && roll >= 18 && roll < 36) return MapNodeType::Rest;
+            if (allowEvent && roll >= 36 && roll < 52) return MapNodeType::Event;
+            if (allowRemains && roll >= 52 && roll < 60) return MapNodeType::Remains;
             return MapNodeType::Battle;
         }
 

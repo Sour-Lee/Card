@@ -159,5 +159,29 @@ namespace CardDuel
         Add(L"rest.remove.title", L"選擇要移除的卡牌", L"Choose a card to remove");
         Add(L"rest.deck.size", L"目前卡組：{0} 張", L"Deck: {0} cards");
         Add(L"rest.removed", L"已從卡組移除 {0}（剩 {1} 張）", L"Removed {0} from the deck ({1} cards left)");
+        Add(L"map.event", L"事件", L"Event");
+        Add(L"map.remains", L"遺骸", L"Remains");
+        Add(L"event.leave", L"離開", L"Leave");
+        Add(L"event.left", L"你轉身離開了。", L"You walked away.");
+
+        Add(L"event.altar.title", L"血之祭壇", L"Blood Altar");
+        Add(L"event.altar.desc", L"一座祭壇散發著詭異的紅光，願意以鮮血交換一件道具。",
+            L"A strange altar glows red. It will trade an item for your blood.");
+        Add(L"event.altar.weak", L"生命值不足，無法獻祭。", L"Not enough HP to make the offering.");
+        Add(L"event.altar.take", L"獻出鮮血（-{0} HP，獲得隨機道具）", L"Offer blood (-{0} HP, get a random item)");
+        Add(L"event.altar.result", L"你失去了 {0} 點 HP，獲得了 {1}。", L"You lost {0} HP and obtained {1}.");
+
+        Add(L"event.spring.title", L"寧靜之泉", L"Quiet Spring");
+        Add(L"event.spring.desc", L"你發現一處寧靜的泉水，可以休息療傷，或是燒掉一張不需要的牌。",
+            L"You find a quiet spring. Rest and heal, or burn away a card you don't need.");
+        Add(L"event.spring.small", L"卡組張數過少，無法再刪除。", L"Your deck is too small to remove more cards.");
+        Add(L"event.spring.heal", L"飲用泉水（恢復 {0} HP）", L"Drink the water (restore {0} HP)");
+        Add(L"event.spring.remove", L"從卡組刪除一張牌", L"Remove a card from your deck");
+        Add(L"event.spring.pick", L"選擇要從卡組刪除的牌種：", L"Choose a card type to remove from your deck:");
+        Add(L"event.spring.healed", L"你恢復了 {0} 點 HP。", L"You restored {0} HP.");
+        Add(L"event.spring.removed", L"卡組中的一張「{0}」被刪除了。", L"One {0} was removed from your deck.");
+
+        Add(L"remains.title", L"冒險者遺骸", L"Adventurer's Remains");
+        Add(L"remains.desc", L"你在遺骸旁找到了兩個道具。", L"You found two items beside the remains.");
     }
 }

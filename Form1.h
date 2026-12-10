@@ -127,6 +127,7 @@ namespace CppCLRWinFormsProject {
         Label^ roundLabel;
         Panel^ initialCompositionPanel;
         Button^ initialCompositionConfirmButton;
+        bool introPendingMap;   // true = 剛開始遊戲，確認後要進地圖
         array<Label^>^ initialCpuCardDisplays;
         array<Label^>^ initialCpuCountLabels;
         Label^ playerCardDisplay;
@@ -186,6 +187,26 @@ namespace CppCLRWinFormsProject {
         Label^ restDeckLabel;
         array<String^>^ itemAssetFiles;
         Panel^ rewardPanel;
+        // Event / Remains
+        Panel^ eventPanel;
+        Label^ eventTitleLabel;
+        Label^ eventDescLabel;
+        array<CardDuel::StsButton^>^ eventButtons;
+        int eventId;          // 0 = Blood Altar, 1 = Quiet Spring
+        int eventStage;       // 0 = choose, 1 = pick card to remove, 2 = result
+        String^ eventResultKey;
+        int eventResultValue;
+        int eventResultRef;
+        Panel^ remainsPanel;
+        Label^ remainsIconA;
+        Label^ remainsIconB;
+        Label^ remainsNameA;
+        Label^ remainsNameB;
+        int remainsItemA;
+        int remainsItemB;
+        literal int EventBloodPercent = 20;
+        literal int EventHealAmount = 3;
+
         Label^ rewardIconLabel;
         Label^ rewardNameLabel;
         Label^ rewardDescLabel;
@@ -235,7 +256,7 @@ namespace CppCLRWinFormsProject {
         }
 
         // ------------------------------------------------------------------
-        // Shared painting (Slay the Spire style)
+        // Shared painting 
         // ------------------------------------------------------------------
         void DrawTopBar(Object^ sender, PaintEventArgs^ e)
         {
@@ -349,6 +370,8 @@ namespace CppCLRWinFormsProject {
             if (t == CardDuel::MapNodeType::Boss) return L"map.boss";
             if (t == CardDuel::MapNodeType::Rest) return L"map.rest";
             if (t == CardDuel::MapNodeType::Elite) return L"map.elite";
+            if (t == CardDuel::MapNodeType::Event) return L"map.event";
+            if (t == CardDuel::MapNodeType::Remains) return L"map.remains";
             return L"map.battle";
         }
 
@@ -427,6 +450,7 @@ namespace CppCLRWinFormsProject {
 
         bool IsSelectable(CardDuel::MapNode^ n)
         {
+            if(introPendingMap) return false;
             if (currentNode == nullptr) return n->Floor == 0;
             return currentNode->Next->Contains(n);
         }
@@ -450,6 +474,8 @@ namespace CppCLRWinFormsProject {
             if (t == CardDuel::MapNodeType::Elite) return Color::FromArgb(172, 34, 34);
             if (t == CardDuel::MapNodeType::Rest)  return Color::FromArgb(214, 112, 30);
             if (t == CardDuel::MapNodeType::Boss)  return Color::FromArgb(120, 20, 24);
+            if (t == CardDuel::MapNodeType::Event)   return Color::FromArgb(40, 84, 150);
+            if (t == CardDuel::MapNodeType::Remains) return Color::FromArgb(96, 84, 70);
             return Color::FromArgb(62, 42, 30);
         }
 
@@ -482,6 +508,26 @@ namespace CppCLRWinFormsProject {
                 delete core;
                 g->DrawLine(pen, cx - 0.55f * s, cy + 0.65f * s, cx + 0.5f * s, cy + 0.5f * s);
                 g->DrawLine(pen, cx + 0.55f * s, cy + 0.65f * s, cx - 0.5f * s, cy + 0.5f * s);
+            }
+            else if (t == CardDuel::MapNodeType::Event) {
+                // Question mark
+                Drawing::Font^ qf = gcnew Drawing::Font(L"Segoe UI", Math::Max(10.0f, s * 2.0f),
+                    FontStyle::Bold, GraphicsUnit::Pixel);
+                StringFormat^ qsf = gcnew StringFormat();
+                qsf->Alignment = StringAlignment::Center;
+                qsf->LineAlignment = StringAlignment::Center;
+                g->DrawString(L"?", qf, br, PointF(cx, cy), qsf);
+                delete qsf; delete qf;
+            }
+            else if (t == CardDuel::MapNodeType::Remains) {
+                // Tombstone with a cross
+                g->FillEllipse(br, cx - 0.45f * s, cy - 0.6f * s, 0.9f * s, 0.9f * s);
+                g->FillRectangle(br, cx - 0.45f * s, cy - 0.15f * s, 0.9f * s, 0.8f * s);
+                Pen^ cross = gcnew Pen(hole, Math::Max(1.5f, s * 0.12f));
+                g->DrawLine(cross, cx, cy - 0.38f * s, cx, cy + 0.3f * s);
+                g->DrawLine(cross, cx - 0.22f * s, cy - 0.12f * s, cx + 0.22f * s, cy - 0.12f * s);
+                delete cross;
+                g->DrawLine(pen, cx - 0.7f * s, cy + 0.7f * s, cx + 0.7f * s, cy + 0.7f * s);
             }
             else {
                 // Elite and Boss: skull (Boss also gets horns)
@@ -516,8 +562,15 @@ namespace CppCLRWinFormsProject {
             mapCanvas->Invalidate();
         }
 
+        bool MapModalOpen()
+        {
+            return (eventPanel != nullptr && eventPanel->Visible) ||
+                (remainsPanel != nullptr && remainsPanel->Visible);
+        }
+
         void OnMapMouseMove(Object^ sender, MouseEventArgs^ e)
         {
+            if (MapModalOpen()) return;
             if ((restPanel != nullptr && restPanel->Visible) ||
                 (restRemovePanel != nullptr && restRemovePanel->Visible)) return;
             CardDuel::MapNode^ n = NodeAt(e->Location);
@@ -531,6 +584,7 @@ namespace CppCLRWinFormsProject {
 
         void OnMapMouseClick(Object^ sender, MouseEventArgs^ e)
         {
+            if (MapModalOpen()) return;
             if ((restPanel != nullptr && restPanel->Visible) ||
                 (restRemovePanel != nullptr && restRemovePanel->Visible)) return;
             if (e->Button != System::Windows::Forms::MouseButtons::Left) return;
@@ -550,6 +604,18 @@ namespace CppCLRWinFormsProject {
                 mapStatusLabel->Text = L"";
                 RefreshMap();
                 ShowRestChoice();
+                return;
+            }
+            if (node->Type == CardDuel::MapNodeType::Event) {
+                mapStatusLabel->Text = L"";
+                RefreshMap();
+                ShowEventScreen();
+                return;
+            }
+            if (node->Type == CardDuel::MapNodeType::Remains) {
+                mapStatusLabel->Text = L"";
+                RefreshMap();
+                ShowRemainsScreen();
                 return;
             }
             mapStatusLabel->Text = L"";
@@ -658,9 +724,10 @@ namespace CppCLRWinFormsProject {
             // Legend (bottom-left, visible when the map opens at floor 1)
             array<CardDuel::MapNodeType>^ legend = gcnew array<CardDuel::MapNodeType>{
                 CardDuel::MapNodeType::Battle, CardDuel::MapNodeType::Elite,
-                    CardDuel::MapNodeType::Rest, CardDuel::MapNodeType::Boss };
+                    CardDuel::MapNodeType::Rest, CardDuel::MapNodeType::Event,
+                    CardDuel::MapNodeType::Remains, CardDuel::MapNodeType::Boss };
             int lx = 60;
-            int ly0 = FloorY(0) - 70;
+            int ly0 = FloorY(0) - 150;
             for (int i = 0; i < legend->Length; ++i) {
                 int cy = ly0 + i * 36;
                 Color lf = Color::FromArgb(238, 214, 172);
@@ -678,13 +745,19 @@ namespace CppCLRWinFormsProject {
         }
 
         int RestHealAmount() { return (MaxHp * RestHealPercent + 50) / 100; }
-        int DeckSize() { return runDeckCounts[0] + runDeckCounts[1] + runDeckCounts[2]; }
-
-        void ResetDeck()
+        int DeckSize()
         {
-            runDeckCounts[0] = 3;   // Rock
-            runDeckCounts[1] = 4;   // Paper
-            runDeckCounts[2] = 3;   // Scissors
+            int total = 0;
+            for (int t = 0; t < 3; ++t) total += runDeckCounts[t];
+            return total;
+        }
+
+        void ResetRunDeck()
+        {
+            if (runDeckCounts == nullptr) runDeckCounts = gcnew array<int>(3);
+            runDeckCounts[static_cast<int>(CardType::Rock)] = 3;
+            runDeckCounts[static_cast<int>(CardType::Paper)] = 4;
+            runDeckCounts[static_cast<int>(CardType::Scissors)] = 3;
         }
 
         void ResetInventory()
@@ -699,15 +772,15 @@ namespace CppCLRWinFormsProject {
         {
             runHp = MaxHp;
             ResetInventory();
-            ResetDeck();
-            restPanel->Visible = false;
-            restRemovePanel->Visible = false;
+            ResetRunDeck();
             currentNode = nullptr;
             hoverNode = nullptr;
             gameMap = CardDuel::GameMap::Generate(rng);
             mapStatusLabel->Text = L"";
             currentEnemy = nullptr;
+            introPendingMap = true;
             ShowMapScreen();
+            ShowInitialCompositionScreen();   // 開局只顯示這一次
         }
 
         void ShowMapScreen()
@@ -720,6 +793,8 @@ namespace CppCLRWinFormsProject {
             restPanel->Visible = false;
             restRemovePanel->Visible = false;
             mapPanel->Visible = true;
+            eventPanel->Visible = false;
+            remainsPanel->Visible = false;
             mapPanel->BringToFront();
             settingsPanel->BringToFront();
             ScrollMapToCurrent();
@@ -746,7 +821,6 @@ namespace CppCLRWinFormsProject {
             }
             StartNewGame();
             ResetBoardDisplay();
-            ShowInitialCompositionScreen();
         }
 
 
@@ -781,7 +855,7 @@ namespace CppCLRWinFormsProject {
                     L"item_transformer.png", L"item_exchanger.png"
             };
             runDeckCounts = gcnew array<int>(3);
-            ResetDeck();
+            ResetRunDeck();
             ResetInventory();
             StartNewGame();
         }
@@ -821,8 +895,8 @@ namespace CppCLRWinFormsProject {
                 for (int i = 0; i < runDeckCounts[t]; ++i)
                     deck->Add(static_cast<CardType>(t));
             Shuffle(deck);
-            int playerCount = deck->Count / 2;
-            if (deck->Count % 2 == 1 && rng->Next(2) == 0) ++playerCount;
+            // 奇數張時隨機決定誰多一張（和 RedealIfNeeded 一致）
+            int playerCount = deck->Count / 2 + ((deck->Count % 2 == 1 && rng->Next(2) == 0) ? 1 : 0);
             for (int i = 0; i < deck->Count; ++i)
                 (i < playerCount ? playerHand : cpuHand)->Add(deck[i]);
 
@@ -851,6 +925,240 @@ namespace CppCLRWinFormsProject {
                 (a == CardType::Scissors && b == CardType::Paper) ||
                 (a == CardType::Paper && b == CardType::Rock)) return 1;
             return -1;
+        }
+
+        // ------------------------------------------------------------------
+        // Event node
+        // ------------------------------------------------------------------
+        int EventBloodCost() { return Math::Max(1, MaxHp * EventBloodPercent / 100); }
+
+        void BuildEventScreen()
+        {
+            eventPanel = MakeModal(560, 400);
+
+            eventTitleLabel = MakeLabel(L"", 30, 20, 500, 40, 20, gold, true);
+            eventTitleLabel->TextAlign = ContentAlignment::MiddleCenter;
+            eventDescLabel = MakeLabel(L"", 40, 70, 480, 72, 11, Color::White, false);
+            eventDescLabel->TextAlign = ContentAlignment::MiddleCenter;
+            eventPanel->Controls->Add(eventTitleLabel);
+            eventPanel->Controls->Add(eventDescLabel);
+
+            eventButtons = gcnew array<CardDuel::StsButton^>(4);
+            for (int i = 0; i < 4; ++i) {
+                eventButtons[i] = MakeButton(L"", 70, 150 + i * 56, 420, 46, panel2, Color::White);
+                eventButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 10.5f, FontStyle::Bold);
+                eventButtons[i]->Tag = i;
+                eventButtons[i]->Click += gcnew EventHandler(this, &Form1::OnEventOptionClick);
+                eventPanel->Controls->Add(eventButtons[i]);
+            }
+            eventPanel->Visible = false;
+            this->Controls->Add(eventPanel);
+        }
+
+        void SetEventButton(int i, String^ text, bool enabled, bool primary)
+        {
+            CardDuel::StsButton^ b = eventButtons[i];
+            b->Text = text;
+            b->Enabled = enabled;
+            b->Visible = true;
+            b->Fill = primary ? gold : panel2;
+            b->ForeColor = primary ? Color::FromArgb(28, 28, 32) : Color::White;
+            b->Accent = primary ? Color::FromArgb(255, 236, 190) : gold;
+            b->Invalidate();
+        }
+
+        String^ BuildEventResult()
+        {
+            if (eventResultKey == L"event.altar.result")
+                return String::Format(Tr(eventResultKey), eventResultValue, ItemName(eventResultRef));
+            if (eventResultKey == L"event.spring.healed")
+                return String::Format(Tr(eventResultKey), eventResultValue);
+            if (eventResultKey == L"event.spring.removed")
+                return String::Format(Tr(eventResultKey), CardName(static_cast<CardType>(eventResultRef)));
+            return Tr(eventResultKey);
+        }
+
+        // Everything is derived from (eventId, eventStage), so a language switch can just call this again.
+        void RefreshEventText()
+        {
+            for (int i = 0; i < 4; ++i) eventButtons[i]->Visible = false;
+            eventTitleLabel->Text = Tr(eventId == 0 ? L"event.altar.title" : L"event.spring.title");
+
+            if (eventStage == 2) {
+                eventDescLabel->Text = BuildEventResult();
+                SetEventButton(0, Tr(L"ui.continue"), true, true);
+                return;
+            }
+
+            if (eventId == 0) {
+                int cost = EventBloodCost();
+                bool canPay = runHp > cost;   // never allow the offering to kill the player
+                String^ desc = Tr(L"event.altar.desc");
+                if (!canPay) desc += L"\r\n" + Tr(L"event.altar.weak");
+                eventDescLabel->Text = desc;
+                SetEventButton(0, String::Format(Tr(L"event.altar.take"), cost), canPay, true);
+                SetEventButton(1, Tr(L"event.leave"), true, false);
+                return;
+            }
+
+            if (eventStage == 1) {
+                eventDescLabel->Text = Tr(L"event.spring.pick");
+                for (int t = 0; t < 3; ++t)
+                    SetEventButton(t, String::Format(L"{0}  x{1}",
+                        CardName(static_cast<CardType>(t)), runDeckCounts[t]), runDeckCounts[t] > 0, false);
+                SetEventButton(3, Tr(L"ui.back"), true, false);
+                return;
+            }
+
+            bool canRemove = DeckSize() > MinDeckSize;
+            String^ desc = Tr(L"event.spring.desc");
+            if (!canRemove) desc += L"\r\n" + Tr(L"event.spring.small");
+            eventDescLabel->Text = desc;
+            SetEventButton(0, String::Format(Tr(L"event.spring.heal"), EventHealAmount), true, true);
+            SetEventButton(1, Tr(L"event.spring.remove"), canRemove, false);
+            SetEventButton(2, Tr(L"event.leave"), true, false);
+        }
+
+        void ShowEventScreen()
+        {
+            eventId = rng->Next(2);   // add more events later: rng->Next(<count>)
+            eventStage = 0;
+            eventResultKey = L"";
+            RefreshEventText();
+            eventPanel->Visible = true;
+            eventPanel->BringToFront();
+            settingsPanel->BringToFront();
+        }
+
+        void OnEventOptionClick(Object^ sender, EventArgs^ e)
+        {
+            int opt = safe_cast<int>(safe_cast<Button^>(sender)->Tag);
+
+            if (eventStage == 2) {
+                eventPanel->Visible = false;
+                RefreshMap();
+                return;
+            }
+
+            if (eventId == 0) {
+                if (opt == 0) {
+                    int cost = EventBloodCost();
+                    if (runHp <= cost) return;
+                    runHp -= cost;
+                    int item = rng->Next(8);
+                    ++playerItemCounts[item];
+                    eventResultKey = L"event.altar.result";
+                    eventResultValue = cost;
+                    eventResultRef = item;
+                }
+                else {
+                    eventResultKey = L"event.left";
+                }
+                eventStage = 2;
+            }
+            else if (eventStage == 1) {
+                if (opt == 3) {
+                    eventStage = 0;
+                }
+                else if (opt >= 0 && opt < 3 && runDeckCounts[opt] > 0 && DeckSize() > MinDeckSize) {
+                    --runDeckCounts[opt];
+                    eventResultKey = L"event.spring.removed";
+                    eventResultRef = opt;
+                    eventStage = 2;
+                }
+            }
+            else {
+                if (opt == 0) {
+                    int before = runHp;
+                    runHp = Math::Min(MaxHp, runHp + EventHealAmount);
+                    eventResultKey = L"event.spring.healed";
+                    eventResultValue = runHp - before;
+                    eventStage = 2;
+                }
+                else if (opt == 1) {
+                    if (DeckSize() <= MinDeckSize) return;
+                    eventStage = 1;
+                }
+                else {
+                    eventResultKey = L"event.left";
+                    eventStage = 2;
+                }
+            }
+            RefreshMap();         // refresh the HP label
+            RefreshEventText();
+        }
+
+        // ------------------------------------------------------------------
+        // Adventurer's Remains node
+        // ------------------------------------------------------------------
+        void BuildRemainsScreen()
+        {
+            remainsPanel = MakeModal(560, 360);
+
+            Label^ title = MakeLabel(L"", 30, 24, 500, 42, 22, gold, true);
+            RegisterLocalizedKey(title, L"remains.title");
+            title->TextAlign = ContentAlignment::MiddleCenter;
+
+            Label^ hint = MakeLabel(L"", 30, 76, 500, 26, 11, muted, true);
+            RegisterLocalizedKey(hint, L"remains.desc");
+            hint->TextAlign = ContentAlignment::MiddleCenter;
+
+            remainsIconA = MakeLabel(L"", 150, 120, 80, 80, 10, Color::White, false);
+            remainsIconA->ImageAlign = ContentAlignment::MiddleCenter;
+            remainsIconB = MakeLabel(L"", 330, 120, 80, 80, 10, Color::White, false);
+            remainsIconB->ImageAlign = ContentAlignment::MiddleCenter;
+
+            remainsNameA = MakeLabel(L"", 100, 206, 180, 48, 11, gold, true);
+            remainsNameA->TextAlign = ContentAlignment::TopCenter;
+            remainsNameB = MakeLabel(L"", 280, 206, 180, 48, 11, gold, true);
+            remainsNameB->TextAlign = ContentAlignment::TopCenter;
+
+            Button^ ok = MakeButton(L"", 185, 284, 190, 46, gold, Color::FromArgb(28, 28, 32));
+            RegisterLocalizedKey(ok, L"ui.continue");
+            ok->Font = gcnew Drawing::Font(L"Segoe UI", 11, FontStyle::Bold);
+            ok->Click += gcnew EventHandler(this, &Form1::OnRemainsContinue);
+
+            remainsPanel->Controls->Add(title);
+            remainsPanel->Controls->Add(hint);
+            remainsPanel->Controls->Add(remainsIconA);
+            remainsPanel->Controls->Add(remainsIconB);
+            remainsPanel->Controls->Add(remainsNameA);
+            remainsPanel->Controls->Add(remainsNameB);
+            remainsPanel->Controls->Add(ok);
+            remainsPanel->Visible = false;
+            this->Controls->Add(remainsPanel);
+        }
+
+        void RefreshRemainsText()
+        {
+            remainsNameA->Text = ItemName(remainsItemA);
+            remainsNameB->Text = ItemName(remainsItemB);
+        }
+
+        void ShowRemainsScreen()
+        {
+            remainsItemA = rng->Next(8);
+            remainsItemB = rng->Next(8);   // may be the same item as A
+            ++playerItemCounts[remainsItemA];
+            ++playerItemCounts[remainsItemB];
+
+            Image^ oldA = remainsIconA->Image;
+            Image^ oldB = remainsIconB->Image;
+            remainsIconA->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssetFiles[remainsItemA], 80, 80);
+            remainsIconB->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssetFiles[remainsItemB], 80, 80);
+            if (oldA != nullptr) delete oldA;
+            if (oldB != nullptr) delete oldB;
+
+            RefreshRemainsText();
+            remainsPanel->Visible = true;
+            remainsPanel->BringToFront();
+            settingsPanel->BringToFront();
+        }
+
+        void OnRemainsContinue(Object^ sender, EventArgs^ e)
+        {
+            remainsPanel->Visible = false;
+            RefreshMap();
         }
 
         // ------------------------------------------------------------------
@@ -1046,6 +1354,8 @@ namespace CppCLRWinFormsProject {
             if (!roundAwaitingContinue && !gameOver && resultLabel != nullptr && selectedCardIndex < 0)
                 resultLabel->Text = L"";
             if (rewardPanel != nullptr && rewardPanel->Visible) RefreshRewardText();
+            if (eventPanel != nullptr && eventPanel->Visible) RefreshEventText();
+            if (remainsPanel != nullptr && remainsPanel->Visible) RefreshRemainsText();
             if (mapPanel != nullptr && gameMap != nullptr) RefreshMap();
             UpdateInterface();
         }
@@ -1497,6 +1807,8 @@ namespace CppCLRWinFormsProject {
             BuildSettingsScreen();
             BuildResultScreen();
             BuildRewardScreen();
+            BuildEventScreen();
+            BuildRemainsScreen();
             BuildRestScreen();
             BuildInitialCompositionScreen();
             BuildDifficultyScreen();
@@ -1558,7 +1870,7 @@ namespace CppCLRWinFormsProject {
             for (int i = 0; i < 3; ++i) {
                 ShowCardImage(initialCpuCardDisplays[i], order[i]);
                 int cardType = static_cast<int>(order[i]);
-                int totalCount = playerInitialCounts[cardType] + cpuInitialCounts[cardType];
+                int totalCount = runDeckCounts[cardType];
                 initialCpuCountLabels[i]->Text = String::Format(L"x{0}", totalCount);
                 initialCpuCountLabels[i]->Visible = true;
             }
@@ -1569,6 +1881,10 @@ namespace CppCLRWinFormsProject {
         void OnInitialCompositionConfirm(Object^ sender, EventArgs^ e)
         {
             initialCompositionPanel->Visible = false;
+            if (introPendingMap) {
+                introPendingMap = false;
+                mapCanvas->Invalidate();   // 節點現在可以選了
+            }
         }
 
         void BuildResultScreen()
@@ -1632,6 +1948,9 @@ namespace CppCLRWinFormsProject {
             if (itemBoxPanel != nullptr) itemBoxPanel->Visible = false;
             if (restPanel != nullptr) restPanel->Visible = false;
             if (restRemovePanel != nullptr) restRemovePanel->Visible = false;
+            if (eventPanel != nullptr) eventPanel->Visible = false;
+            if (remainsPanel != nullptr) remainsPanel->Visible = false;
+            introPendingMap = false;
             homePanel->Visible = true;
             homePanel->BringToFront();
         }
