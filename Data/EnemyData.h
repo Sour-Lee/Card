@@ -15,17 +15,6 @@ namespace CardDuel
     public ref class EnemyData sealed
     {
     public:
-        // Sprite-sheet enemy (spriteIndex 0..3 of enemy_idle_sheet.png).
-        EnemyData(String^ id, String^ displayName, EnemyRole role, int spriteIndex, int maxHp)
-        {
-            Id = id;
-            DisplayName = displayName;
-            Role = role;
-            SpriteIndex = spriteIndex;
-            MaxHp = maxHp;
-            ImageFile = nullptr;
-        }
-
         // Single-image enemy (file under Assets\Enemies\).
         EnemyData(String^ id, String^ displayName, EnemyRole role, String^ imageFile, int maxHp)
         {
@@ -53,12 +42,13 @@ namespace CardDuel
         static List<EnemyData^>^ CreateAll()
         {
             List<EnemyData^>^ list = gcnew List<EnemyData^>();
-            list->Add(gcnew EnemyData(L"green_slime", L"Green Slime", EnemyRole::Normal, 0, 3));
-            list->Add(gcnew EnemyData(L"blue_slime", L"Blue Slime", EnemyRole::Normal, 1, 5));
+            list->Add(gcnew EnemyData(L"green_slime", L"Green Slime", EnemyRole::Normal, L"green_slime.png", 3));
+            list->Add(gcnew EnemyData(L"blue_slime", L"Blue Slime", EnemyRole::Normal, L"blue_slime.png", 4));
             list->Add(gcnew EnemyData(L"bandit_crossbow", L"Crossbow Bandit", EnemyRole::Elite, L"bandit_crossbow.png", 7));
             list->Add(gcnew EnemyData(L"bandit_dagger", L"Dagger Bandit", EnemyRole::Elite, L"bandit_dagger.png", 5));
             list->Add(gcnew EnemyData(L"large_slime", L"Large Slime", EnemyRole::Elite, L"large_slime.png", 5));
-            list->Add(gcnew EnemyData(L"purple_imp", L"Purple Imp", EnemyRole::Boss, 3, 20));
+            list->Add(gcnew EnemyData(L"purple_imp", L"Purple Imp", EnemyRole::Normal, L"purple_imp.png", 5));
+            list->Add(gcnew EnemyData(L"red_imp", L"Red Imp", EnemyRole::Normal, L"red_imp.png", 4));
             return list;
         }
 

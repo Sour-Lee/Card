@@ -42,8 +42,9 @@ namespace CppCLRWinFormsProject {
             dungeonBackgroundImage = LoadAsset(L"Assets\\Backgrounds\\dungeon_bg.png");
             battleTableImage = LoadAsset(L"Assets\\Backgrounds\\battle_table.png");
             wizardAvatarImage = LoadScaledAsset(L"Assets\\UI\\wizard_avatar.png", 96, 96);
-            wizardBigImage = LoadScaledAsset(L"Assets\\UI\\wizard_avatar.png", 160, 160);
+            wizardBigImage = LoadScaledAsset(L"Assets\\UI\\wizard.png", 260, 260);
             inventoryBagImage = LoadScaledAsset(L"Assets\\UI\\inventory_bag.png", 96, 96);
+            deckIconImage = LoadScaledAsset(L"Assets\\Cards\\Deck.png", 48, 48);
             InitializeGame();
             BuildInterface();
             BuildHomeScreen();
@@ -66,6 +67,7 @@ namespace CppCLRWinFormsProject {
             if (wizardAvatarImage != nullptr) delete wizardAvatarImage;
             if (wizardBigImage != nullptr) delete wizardBigImage;
             if (inventoryBagImage != nullptr) delete inventoryBagImage;
+            if (deckIconImage != nullptr) delete deckIconImage;
             if (dungeonBackgroundImage != nullptr) delete dungeonBackgroundImage;
             if (battleTableImage != nullptr) delete battleTableImage;
             if (enemyImages != nullptr)
@@ -119,6 +121,7 @@ namespace CppCLRWinFormsProject {
         Bitmap^ wizardAvatarImage;
         Bitmap^ wizardBigImage;
         Bitmap^ inventoryBagImage;
+        Bitmap^ deckIconImage;
         Bitmap^ dungeonBackgroundImage;
         Bitmap^ battleTableImage;
         Label^ cpuEnemyDisplay;
@@ -411,11 +414,14 @@ namespace CppCLRWinFormsProject {
             mapStatusLabel = MakeLabel(L"", 300, 14, 520, 32, 11, muted, true);
             mapStatusLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            CardDuel::StsButton^ mapDeck = MakeButton(L"", formW - 300, 12, 100, 36, panel2, Color::White);
+            CardDuel::StsButton^ mapDeck = MakeButton(L"", formW - 262, 6, 52, 52, panel2, Color::White);
+            mapDeck->Image = deckIconImage;
+            mapDeck->Bare = true;
             RegisterLocalizedKey(mapDeck, L"ui.deck");
             mapDeck->Anchor = AnchorStyles::Top | AnchorStyles::Right;
             mapDeck->Click += gcnew EventHandler(this, &Form1::OnDeckClick);
             mapDeckButton = mapDeck;
+            if (itemToolTip != nullptr) itemToolTip->SetToolTip(mapDeckButton, Tr(L"ui.deck"));
 
             CardDuel::StsButton^ mapSettings = MakeButton(L"", formW - 110, 12, 100, 36, panel2, Color::White);
             RegisterLocalizedKey(mapSettings, L"ui.settings");
@@ -1597,11 +1603,14 @@ namespace CppCLRWinFormsProject {
             battleInfoLabel->TextAlign = ContentAlignment::MiddleCenter;
             topBar->Controls->Add(battleInfoLabel);
 
-            CardDuel::StsButton^ deckBtn = MakeButton(L"", formW - 300, 12, 100, 36, panel2, Color::White);
+            CardDuel::StsButton^ deckBtn = MakeButton(L"", formW - 262, 6, 52, 52, panel2, Color::White);
+            deckBtn->Image = deckIconImage;
+            deckBtn->Bare = true;
             RegisterLocalizedKey(deckBtn, L"ui.deck");
             deckBtn->Anchor = AnchorStyles::Top | AnchorStyles::Right;
             deckBtn->Click += gcnew EventHandler(this, &Form1::OnDeckClick);
             deckButton = deckBtn;
+            itemToolTip->SetToolTip(deckButton, Tr(L"ui.deck"));
             topBar->Controls->Add(deckButton);
 
             CardDuel::StsButton^ settingsBtn = MakeButton(L"", formW - 110, 12, 100, 36, panel2, Color::White);
@@ -1641,7 +1650,7 @@ namespace CppCLRWinFormsProject {
             cpuHandFanPanel->BackColor = Color::Transparent;
             cpuHandFanPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawCpuHandFan);
 
-            cpuEnemyDisplay = MakeLabel(L"", 816, 140, 200, 200, 9, Color::White, false);
+            cpuEnemyDisplay = MakeLabel(L"", 816, 200, 200, 200, 9, Color::White, false);
             cpuEnemyDisplay->ImageAlign = ContentAlignment::MiddleCenter;
             cpuEnemyDisplay->TextAlign = ContentAlignment::MiddleCenter;
             if (enemyImages != nullptr && enemyImages[0] != nullptr)
@@ -1657,7 +1666,7 @@ namespace CppCLRWinFormsProject {
             cpuHpBar->Paint += gcnew PaintEventHandler(this, &Form1::DrawHpBar);
 
             // Player on the left.
-            playerAvatarDisplay = MakeLabel(L"", 80, 140, 200, 200, 9, Color::White, false);
+            playerAvatarDisplay = MakeLabel(L"", 80, 138, 200, 200, 9, Color::White, false);
             playerAvatarDisplay->ImageAlign = ContentAlignment::MiddleCenter;
             playerAvatarDisplay->Image = wizardBigImage;
 
@@ -1681,8 +1690,6 @@ namespace CppCLRWinFormsProject {
             playerCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
             playerCardDisplay->Visible = false;
 
-            Label^ vsLabel = MakeLabel(L"VS", 500, 228, 120, 48, 22, gold, true);
-            vsLabel->TextAlign = ContentAlignment::MiddleCenter;
 
             cpuCardDisplay = MakeLabel(L"", 635, 200, 75, 105, 12, Color::White, true);
             cpuCardDisplay->TextAlign = ContentAlignment::MiddleCenter;
@@ -1690,16 +1697,15 @@ namespace CppCLRWinFormsProject {
 
             arenaPanel->Controls->Add(roundLabel);
             arenaPanel->Controls->Add(cpuHandFanPanel);
-            arenaPanel->Controls->Add(cpuEnemyDisplay);
             arenaPanel->Controls->Add(cpuHpLabel);
             arenaPanel->Controls->Add(cpuHpBar);
-            arenaPanel->Controls->Add(playerAvatarDisplay);
+            arenaPanel->Controls->Add(cpuEnemyDisplay);
             arenaPanel->Controls->Add(playerHpLabel);
             arenaPanel->Controls->Add(playerHpBar);
+            arenaPanel->Controls->Add(playerAvatarDisplay);
             arenaPanel->Controls->Add(resultLabel);
             arenaPanel->Controls->Add(statusLabel);
             arenaPanel->Controls->Add(playerCardDisplay);
-            arenaPanel->Controls->Add(vsLabel);
             arenaPanel->Controls->Add(cpuCardDisplay);
 
             // ===== HAND (bottom centre) =====
