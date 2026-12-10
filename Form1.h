@@ -414,10 +414,8 @@ namespace CppCLRWinFormsProject {
             mapStatusLabel = MakeLabel(L"", 300, 14, 520, 32, 11, muted, true);
             mapStatusLabel->TextAlign = ContentAlignment::MiddleCenter;
 
-            CardDuel::StsButton^ mapDeck = MakeButton(L"", formW - 262, 6, 52, 52, panel2, Color::White);
+            CardDuel::StsButton^ mapDeck = MakeButton(L"", formW - 262, 8, 64, 44, gold, Color::FromArgb(28, 28, 32));
             mapDeck->Image = deckIconImage;
-            mapDeck->Bare = true;
-            RegisterLocalizedKey(mapDeck, L"ui.deck");
             mapDeck->Anchor = AnchorStyles::Top | AnchorStyles::Right;
             mapDeck->Click += gcnew EventHandler(this, &Form1::OnDeckClick);
             mapDeckButton = mapDeck;
@@ -1337,6 +1335,8 @@ namespace CppCLRWinFormsProject {
             if (eventPanel != nullptr && eventPanel->Visible) RefreshEventText();
             if (remainsPanel != nullptr && remainsPanel->Visible) RefreshRemainsText();
             if (mapPanel != nullptr && gameMap != nullptr) RefreshMap();
+            if (deckButton != nullptr) itemToolTip->SetToolTip(deckButton, Tr(L"ui.deck"));
+            if (mapDeckButton != nullptr) itemToolTip->SetToolTip(mapDeckButton, Tr(L"ui.deck"));
             UpdateInterface();
         }
 
@@ -1603,15 +1603,14 @@ namespace CppCLRWinFormsProject {
             battleInfoLabel->TextAlign = ContentAlignment::MiddleCenter;
             topBar->Controls->Add(battleInfoLabel);
 
-            CardDuel::StsButton^ deckBtn = MakeButton(L"", formW - 262, 6, 52, 52, panel2, Color::White);
+            CardDuel::StsButton^ deckBtn = MakeButton(L"", formW - 262, 8, 64, 44, gold, Color::FromArgb(28, 28, 32));
             deckBtn->Image = deckIconImage;
-            deckBtn->Bare = true;
-            RegisterLocalizedKey(deckBtn, L"ui.deck");
             deckBtn->Anchor = AnchorStyles::Top | AnchorStyles::Right;
             deckBtn->Click += gcnew EventHandler(this, &Form1::OnDeckClick);
             deckButton = deckBtn;
             itemToolTip->SetToolTip(deckButton, Tr(L"ui.deck"));
             topBar->Controls->Add(deckButton);
+
 
             CardDuel::StsButton^ settingsBtn = MakeButton(L"", formW - 110, 12, 100, 36, panel2, Color::White);
             RegisterLocalizedKey(settingsBtn, L"ui.settings");
