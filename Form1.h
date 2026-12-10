@@ -4,6 +4,10 @@
 #include "GameLogic/MapGenerator.h"
 #include "UI/StsControls.h"
 #include "Data/EnemyData.h"
+#include "Core/GameTypes.h"
+#include "Data/ItemData.h"
+#include "GameLogic/CardRules.h"
+#include "AI/CpuAi.h"
 
 namespace CppCLRWinFormsProject {
 
@@ -11,8 +15,9 @@ namespace CppCLRWinFormsProject {
     using namespace System::Collections::Generic;
     using namespace System::Drawing;
     using namespace System::Windows::Forms;
+    using CardDuel::CardType;
+    using CardDuel::ItemType;
 
-    public enum class CardType { Rock, Paper, Scissors };
 
     public ref class BufferedPanel : public Panel
     {
@@ -79,7 +84,6 @@ namespace CppCLRWinFormsProject {
         List<CardType>^ discardPile;
         array<int>^ playerItemCounts;
         array<bool>^ cpuItems;
-        array<String^>^ itemKeys;
         array<CardDuel::StsButton^>^ handButtons;
         array<CardDuel::StsButton^>^ itemButtons;
 
@@ -176,7 +180,7 @@ namespace CppCLRWinFormsProject {
         int enemySpriteIndex;
         int runDifficulty;
         literal int RestHealPercent = 30;
-        literal int MinDeckSize = 6;
+        literal int MinDeckSize = CardDuel::GameConfig::MinDeckSize;
         array<int>^ runDeckCounts;                 // 索引同 CardType：0 石頭 / 1 布 / 2 剪刀
         CardDuel::StsPanel^ restPanel;
         CardDuel::StsPanel^ restRemovePanel;
@@ -185,7 +189,6 @@ namespace CppCLRWinFormsProject {
         array<CardDuel::StsButton^>^ restCardButtons;
         array<Label^>^ restCountLabels;
         Label^ restDeckLabel;
-        array<String^>^ itemAssetFiles;
         Panel^ rewardPanel;
         // Event / Remains
         Panel^ eventPanel;
@@ -211,7 +214,7 @@ namespace CppCLRWinFormsProject {
         Label^ rewardNameLabel;
         Label^ rewardDescLabel;
         int rewardItem;
-        literal int MaxHp = 10;
+        literal int MaxHp = CardDuel::GameConfig::MaxHp;
         CardDuel::MapNode^ hoverNode;
         Label^ battleInfoLabel;
         Panel^ playerHpBar;
@@ -233,15 +236,10 @@ namespace CppCLRWinFormsProject {
             return Tr(L"card.scissors");
         }
 
-        String^ ItemName(int index)
-        {
-            return Tr(L"item." + itemKeys[index] + L".name");
-        }
-
-        String^ ItemDesc(int index)
-        {
-            return Tr(L"item." + itemKeys[index] + L".desc");
-        }
+        String^ ItemName(int index) { return Tr(CardDuel::ItemDatabase::NameKey(CardDuel::ItemDatabase::FromIndex(index))); }
+        String^ ItemDesc(int index) { return Tr(CardDuel::ItemDatabase::DescKey(CardDuel::ItemDatabase::FromIndex(index))); }
+        String^ ItemIconPath(int index) { return L"Assets\\Items\\" + CardDuel::ItemDatabase::IconFile(CardDuel::ItemDatabase::FromIndex(index)); }
+        int ItemIdx(ItemType t) { return CardDuel::ItemDatabase::Index(t); }
 
         void RegisterLocalizedKey(Control^ control, String^ key)
         {
@@ -763,9 +761,9 @@ namespace CppCLRWinFormsProject {
         void ResetInventory()
         {
             Array::Clear(playerItemCounts, 0, playerItemCounts->Length);
-            playerItemCounts[3] = 1;   // Cursed Dagger
-            playerItemCounts[4] = 1;   // Shield
-            playerItemCounts[5] = 1;   // Health Potion
+            playerItemCounts[ItemIdx(ItemType::Dagger)] = 1;   // Cursed Dagger
+            playerItemCounts[ItemIdx(ItemType::Shield)] = 1;   // Shield
+            playerItemCounts[ItemIdx(ItemType::Potion)] = 1;   // Health Potion
         }
 
         void StartRun()
@@ -835,8 +833,8 @@ namespace CppCLRWinFormsProject {
             playerHand = gcnew List<CardType>();
             cpuHand = gcnew List<CardType>();
             discardPile = gcnew List<CardType>();
-            playerItemCounts = gcnew array<int>(8);
-            cpuItems = gcnew array<bool>(8);
+            playerItemCounts = gcnew array<int>(CardDuel::ItemDatabase::Count);
+            cpuItems = gcnew array<bool>(CardDuel::ItemDatabase::Count);
             playerHistory = gcnew array<int>(3);
             usedDeckCounts = gcnew array<int>(3);
             playerInitialCounts = gcnew array<int>(3);
@@ -844,16 +842,6 @@ namespace CppCLRWinFormsProject {
             deckTotals = gcnew array<int>(3);
             usedCardHistory = gcnew List<array<int>^>();
             roundNote = L"";
-            itemKeys = gcnew array<String^>{
-                L"magnifier", L"crystalball", L"cardcutter", L"dagger",
-                    L"shield", L"potion", L"transformer", L"exchanger"
-            };
-            itemAssetFiles = gcnew array<String^>{
-                L"item_magnifying_glass.png", L"item_crystal_ball.png",
-                    L"item_card_cutter.png", L"item_cursed_dagger.png",
-                    L"item_shield.png", L"item_health_potion.png",
-                    L"item_transformer.png", L"item_exchanger.png"
-            };
             runDeckCounts = gcnew array<int>(3);
             ResetRunDeck();
             ResetInventory();
@@ -878,8 +866,8 @@ namespace CppCLRWinFormsProject {
             roundNote = L"";
             Array::Clear(cpuItems, 0, cpuItems->Length);
             // The CPU never peeks at hidden cards, so it cannot use these two items.
-            cpuItems[0] = true;
-            cpuItems[1] = true;
+            cpuItems[ItemIdx(ItemType::Magnifier)] = true; 
+            cpuItems[ItemIdx(ItemType::CrystalBall)] = true;
             Array::Clear(playerHistory, 0, playerHistory->Length);
             Array::Clear(usedDeckCounts, 0, usedDeckCounts->Length);
             Array::Clear(playerInitialCounts, 0, playerInitialCounts->Length);
@@ -918,14 +906,7 @@ namespace CppCLRWinFormsProject {
             }
         }
 
-        int CompareCards(CardType a, CardType b)
-        {
-            if (a == b) return 0;
-            if ((a == CardType::Rock && b == CardType::Scissors) ||
-                (a == CardType::Scissors && b == CardType::Paper) ||
-                (a == CardType::Paper && b == CardType::Rock)) return 1;
-            return -1;
-        }
+        int CompareCards(CardType a, CardType b) { return CardDuel::CardRules::Compare(a, b); }
 
         // ------------------------------------------------------------------
         // Event node
@@ -1045,7 +1026,7 @@ namespace CppCLRWinFormsProject {
                     int cost = EventBloodCost();
                     if (runHp <= cost) return;
                     runHp -= cost;
-                    int item = rng->Next(8);
+                    int item = rng->Next(CardDuel::ItemDatabase::Count);
                     ++playerItemCounts[item];
                     eventResultKey = L"event.altar.result";
                     eventResultValue = cost;
@@ -1137,15 +1118,15 @@ namespace CppCLRWinFormsProject {
 
         void ShowRemainsScreen()
         {
-            remainsItemA = rng->Next(8);
-            remainsItemB = rng->Next(8);   // may be the same item as A
+            remainsItemA = rng->Next(CardDuel::ItemDatabase::Count);
+            remainsItemB = rng->Next(CardDuel::ItemDatabase::Count);   // may be the same item as A
             ++playerItemCounts[remainsItemA];
             ++playerItemCounts[remainsItemB];
 
             Image^ oldA = remainsIconA->Image;
             Image^ oldB = remainsIconB->Image;
-            remainsIconA->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssetFiles[remainsItemA], 80, 80);
-            remainsIconB->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssetFiles[remainsItemB], 80, 80);
+            remainsIconA->Image = LoadScaledAsset(ItemIconPath(remainsItemA), 80, 80);
+            remainsIconB->Image = LoadScaledAsset(ItemIconPath(remainsItemB), 80, 80);
             if (oldA != nullptr) delete oldA;
             if (oldB != nullptr) delete oldB;
 
@@ -1563,9 +1544,9 @@ namespace CppCLRWinFormsProject {
 
         void ShowRewardScreen()
         {
-            rewardItem = rng->Next(8);
+            rewardItem = rng->Next(CardDuel::ItemDatabase::Count);
             Image^ old = rewardIconLabel->Image;
-            rewardIconLabel->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssetFiles[rewardItem], 80, 80);
+            rewardIconLabel->Image = LoadScaledAsset(ItemIconPath(rewardItem), 80, 80);
             if (old != nullptr) delete old;
             RefreshRewardText();
             if (restPanel != nullptr) RefreshRestPanel();
@@ -1780,16 +1761,15 @@ namespace CppCLRWinFormsProject {
             itemTitle->TextAlign = ContentAlignment::MiddleCenter;
             itemBoxPanel->Controls->Add(itemTitle);
 
-            itemButtons = gcnew array<CardDuel::StsButton^>(8);
-            array<String^>^ itemAssets = itemAssetFiles;
-            for (int i = 0; i < 8; ++i) {
+            itemButtons = gcnew array<CardDuel::StsButton^>(CardDuel::ItemDatabase::Count);
+            for (int i = 0; i < CardDuel::ItemDatabase::Count; ++i) {
                 int col = i % 2;
                 int row = i / 2;
                 itemButtons[i] = MakeButton(ItemName(i),
                     20 + col * 270, 60 + row * 74, 250, 64, panel2, Color::White);
                 itemButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 9.0f, FontStyle::Bold);
                 itemButtons[i]->TextAlign = ContentAlignment::MiddleLeft;
-                itemButtons[i]->Image = LoadScaledAsset(L"Assets\\Items\\" + itemAssets[i], 40, 40);
+                itemButtons[i]->Image = LoadScaledAsset(ItemIconPath(i), 40, 40);
                 itemButtons[i]->Tag = i;
                 itemButtons[i]->Click += gcnew EventHandler(this, &Form1::OnItemClick);
                 itemToolTip->SetToolTip(itemButtons[i], ItemName(i) + L"\r\n" + ItemDesc(i));
@@ -2294,7 +2274,7 @@ namespace CppCLRWinFormsProject {
             for (int i = 0; i < itemButtons->Length; ++i) {
                 int count = playerItemCounts[i];
                 bool none = count <= 0;
-                itemButtons[i]->Enabled = canUseItem && !none && !(i == 1 && cpuHand->Count <= 1);
+                itemButtons[i]->Enabled = canUseItem && !none && !(i == ItemIdx(ItemType::CrystalBall) && cpuHand->Count <= 1);
                 itemButtons[i]->Fill = none ? Color::FromArgb(55, 56, 62) : panel2;
                 itemButtons[i]->ForeColor = none ? Color::FromArgb(115, 117, 126) : Color::White;
                 itemButtons[i]->Text = String::Format(L"{0}  x{1}", ItemName(i), count);
@@ -2425,16 +2405,17 @@ namespace CppCLRWinFormsProject {
             if (gameOver || roundAwaitingContinue || playerUsedItemThisRound ||
                 (mapPanel != nullptr && mapPanel->Visible)) return;
             Button^ button = safe_cast<Button^>(sender);
-            int item = safe_cast<int>(button->Tag);
-            if (playerItemCounts[item] <= 0) return;
-            if (item == 5 && playerHp >= MaxHp) {
+            int itemIndex = safe_cast<int>(button->Tag);
+            ItemType item = CardDuel::ItemDatabase::FromIndex(itemIndex);
+            if (playerItemCounts[itemIndex] <= 0) return;
+            if (item == ItemType::Potion && playerHp >= MaxHp) {
                 statusLabel->Text = Tr(L"msg.hp.full");
                 return;
             }
-            if (item == 1 && cpuHand->Count <= 1) return;
-            if (item == 2 && cpuHand->Count == 0) return;
-            if (item == 6 && playerHand->Count == 0) return;
-            if (item == 7 && (playerHand->Count == 0 || cpuHand->Count == 0)) return;
+            if (item == ItemType::CrystalBall && cpuHand->Count <= 1) return;
+            if (item == ItemType::CardCutter && cpuHand->Count == 0) return;
+            if (item == ItemType::Transformer && playerHand->Count == 0) return;
+            if (item == ItemType::Exchanger && (playerHand->Count == 0 || cpuHand->Count == 0)) return;
 
             // Item effects can change the hand, so require a fresh card selection afterward.
             selectedCardIndex = -1;
@@ -2442,22 +2423,23 @@ namespace CppCLRWinFormsProject {
             ClearCardImage(cpuCardDisplay);
             resultLabel->Text = L"";
             resultLabel->ForeColor = gold;
-            --playerItemCounts[item];
+            --playerItemCounts[itemIndex];
             playerUsedItemThisRound = true;
             String^ message = L"";
             switch (item) {
-            case 0:
+            case ItemType::Magnifier: {
                 if (cpuHand->Count > 0) {
                     int i = rng->Next(cpuHand->Count);
                     message = String::Format(Tr(L"msg.magnifier"), CardName(cpuHand[i]));
                     resultLabel->Text = message;
                 }
                 break;
-            case 1:
+            }
+            case ItemType::CrystalBall:
                 crystalBallActive = true;
                 message = Tr(L"msg.crystal");
                 break;
-            case 2: {
+            case ItemType::CardCutter: {
                 int i = rng->Next(cpuHand->Count);
                 CardType removed = cpuHand[i];
                 cpuHand->RemoveAt(i);
@@ -2465,19 +2447,19 @@ namespace CppCLRWinFormsProject {
                 message = Tr(L"msg.cutter");
                 break;
             }
-            case 3:
+            case ItemType::Dagger:
                 playerBonusDamage = 1;
                 message = Tr(L"msg.dagger");
                 break;
-            case 4:
+            case ItemType::Shield:
                 playerShield = 1;
                 message = Tr(L"msg.shield");
                 break;
-            case 5:
+            case ItemType::Potion:
                 playerHp = Math::Min(MaxHp, playerHp + 1);
                 message = Tr(L"msg.potion");
                 break;
-            case 6: {
+            case ItemType::Transformer: {
                 int i = rng->Next(playerHand->Count);
                 CardType oldCard = playerHand[i];
                 CardType newCard = DifferentCard(oldCard);
@@ -2485,7 +2467,7 @@ namespace CppCLRWinFormsProject {
                 message = String::Format(Tr(L"msg.transformer"), CardName(oldCard), CardName(newCard));
                 break;
             }
-            case 7: {
+            case ItemType::Exchanger: {
                 int pi = rng->Next(playerHand->Count);
                 int ci = rng->Next(cpuHand->Count);
                 CardType temp = playerHand[pi];
@@ -2629,23 +2611,14 @@ namespace CppCLRWinFormsProject {
         void CpuUseItem(int% playerIndex)
         {
             if (cpuUsedItemThisRound) return;
-            int chance = difficulty == 0 ? 10 : (difficulty == 1 ? 25 : 40);
-            if (rng->Next(100) >= chance) return;
+            int pick = CardDuel::CpuAi::ChooseItem(difficulty, cpuItems, playerHand->Count,
+                cpuHand->Count, cpuHp, cpuMaxHp, rng);
+            if (pick < 0) return;
 
-            // Only items that do not need hidden information and make sense right now.
-            List<int>^ options = gcnew List<int>();
-            if (!cpuItems[2] && playerHand->Count > 1) options->Add(2);
-            if (!cpuItems[3]) options->Add(3);
-            if (!cpuItems[4]) options->Add(4);
-            if (!cpuItems[5] && cpuHp < cpuMaxHp) options->Add(5);
-            if (!cpuItems[6] && cpuHand->Count > 0) options->Add(6);
-            if (!cpuItems[7] && playerHand->Count > 1 && cpuHand->Count > 0) options->Add(7);
-            if (options->Count == 0) return;
-
-            int item = options[rng->Next(options->Count)];
-            cpuItems[item] = true;
+            ItemType item = CardDuel::ItemDatabase::FromIndex(pick);
+            cpuItems[pick] = true;
             cpuUsedItemThisRound = true;
-            AddNote(String::Format(Tr(L"msg.cpu.used"), ItemName(item)));
+            AddNote(String::Format(Tr(L"msg.cpu.used"), ItemName(pick)));
 
             // Indices of player cards other than the one already selected.
             List<int>^ others = gcnew List<int>();
@@ -2653,28 +2626,28 @@ namespace CppCLRWinFormsProject {
                 if (i != playerIndex) others->Add(i);
 
             switch (item) {
-            case 2: {
+            case ItemType::CardCutter: {
                 int removeIndex = others[rng->Next(others->Count)];
                 discardPile->Add(playerHand[removeIndex]);
                 playerHand->RemoveAt(removeIndex);
                 if (removeIndex < playerIndex) --playerIndex;
                 break;
             }
-            case 3:
+            case ItemType::Dagger:
                 cpuBonusDamage = 1;
                 break;
-            case 4:
+            case ItemType::Shield:
                 cpuShield = 1;
                 break;
-            case 5:
+            case ItemType::Potion:
                 cpuHp = Math::Min(cpuMaxHp, cpuHp + 1);
                 break;
-            case 6: {
+            case ItemType::Transformer: {
                 int i = rng->Next(cpuHand->Count);
                 cpuHand[i] = DifferentCard(cpuHand[i]);
                 break;
             }
-            case 7: {
+            case ItemType::Exchanger: {
                 int pi = others[rng->Next(others->Count)];
                 int ci = rng->Next(cpuHand->Count);
                 CardType temp = playerHand[pi];
@@ -2686,56 +2659,10 @@ namespace CppCLRWinFormsProject {
         }
 
         // Choose the CPU card that does best against the weighted guess of the player's card.
-        int BestCounter(array<double>^ weights)
-        {
-            double bestScore = -1e9;
-            List<int>^ best = gcnew List<int>();
-            for (int i = 0; i < cpuHand->Count; ++i) {
-                double score = 0;
-                for (int t = 0; t < 3; ++t)
-                    score += weights[t] * CompareCards(cpuHand[i], static_cast<CardType>(t));
-                if (score > bestScore + 1e-9) {
-                    bestScore = score;
-                    best->Clear();
-                    best->Add(i);
-                }
-                else if (Math::Abs(score - bestScore) <= 1e-9) {
-                    best->Add(i);
-                }
-            }
-            return best[rng->Next(best->Count)];
-        }
 
         int ChooseCpuCard()
         {
-            int n = cpuHand->Count;
-            if (n == 1) return 0;
-            if (difficulty == 0) return rng->Next(n);
-
-            array<double>^ weights = gcnew array<double>(3);
-            if (difficulty == 1) {
-                // Normal: half random, otherwise lean on the player's past choices.
-                if (rng->Next(100) < 55) return rng->Next(n);
-                for (int t = 0; t < 3; ++t) weights[t] = 1.0 + playerHistory[t];
-                return BestCounter(weights);
-            }
-
-            // Hard: estimate what could still be in the player's hand using only public
-            // information (deck composition, the CPU's own hand and the discard pile),
-            // then weight it by the player's past tendencies.
-            array<int>^ cpuCount = gcnew array<int>(3);
-            array<int>^ discardCount = gcnew array<int>(3);
-            for each (CardType c in cpuHand) ++cpuCount[static_cast<int>(c)];
-            for each (CardType c in discardPile) ++discardCount[static_cast<int>(c)];
-            double sum = 0;
-            for (int t = 0; t < 3; ++t) {
-                int remaining = Math::Max(0, deckTotals[t] - cpuCount[t] - discardCount[t]);
-                weights[t] = remaining * (1.0 + 0.5 * playerHistory[t]);
-                sum += weights[t];
-            }
-            if (sum <= 0)
-                for (int t = 0; t < 3; ++t) weights[t] = 1.0;
-            return BestCounter(weights);
+            return CardDuel::CpuAi::ChooseCard(difficulty, cpuHand, discardPile, playerHistory, deckTotals, rng);
         }
 
         void RedealIfNeeded()
