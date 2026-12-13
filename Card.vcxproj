@@ -133,11 +133,13 @@
     <ClInclude Include="AI\CpuAi.h" />
     <ClInclude Include="Core\GameTypes.h" />
     <ClInclude Include="Data\EnemyData.h" />
+    <ClInclude Include="Data\EventData.h" />
     <ClInclude Include="Data\ItemData.h" />
     <ClInclude Include="Form1.h">
       <FileType>CppForm</FileType>
     </ClInclude>
     <ClInclude Include="GameLogic\CardRules.h" />
+    <ClInclude Include="GameLogic\EventRules.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include="Data\Strings.h" />

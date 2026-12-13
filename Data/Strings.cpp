@@ -179,6 +179,23 @@ namespace CardDuel
         Add(L"event.spring.pick", L"選擇要從卡組刪除的牌種：", L"Choose a card type to remove from your deck:");
         Add(L"event.spring.healed", L"你恢復了 {0} 點 HP。", L"You restored {0} HP.");
         Add(L"event.spring.removed", L"卡組中的一張「{0}」被刪除了。", L"One {0} was removed from your deck.");
+        Add(L"event.casino.title", L"賭場", L"Casino");
+        Add(L"event.casino.desc", L"荷官對你微笑：「押上一個道具，一半機率翻成兩個，輸了就什麼都沒有。」",
+            L"The dealer grins: \"Stake one item. Half the time you win two new ones. Otherwise, nothing.\"");
+        Add(L"event.casino.noitem", L"你沒有任何道具可以下注。", L"You have no items to bet.");
+        Add(L"event.casino.bet", L"賭一把（花費 1 個隨機道具，50% 獲得 2 個）", L"Gamble (spend 1 random item, 50% to win 2)");
+        Add(L"event.casino.win", L"你押上了 {0}，贏得了 {1} 和 {2}！", L"You staked {0} and won {1} and {2}!");
+        Add(L"event.casino.lose", L"你押上了 {0}，卻什麼也沒得到……", L"You staked {0} and got nothing...");
+
+        Add(L"event.scientist.title", L"瘋狂科學家", L"Mad Scientist");
+        Add(L"event.scientist.desc", L"一位科學家對著燒杯狂笑：「讓我改造你的卡牌，或是你的身體！」",
+            L"A scientist cackles over his beakers: \"Let me rework your cards... or your body!\"");
+        Add(L"event.scientist.weak", L"生命值不足，無法進行抽血實驗。", L"Not enough HP for the blood experiment.");
+        Add(L"event.scientist.morph", L"改造一張牌（隨機變成另外兩種之一）", L"Transmute a card (becomes one of the other two at random)");
+        Add(L"event.scientist.vital", L"抽血實驗（-{0} HP，最大生命 +{1}）", L"Blood experiment (-{0} HP, +{1} max HP)");
+        Add(L"event.scientist.pick", L"選擇要改造的牌種：", L"Choose a card type to transmute:");
+        Add(L"event.scientist.morphed", L"卡組中的一張「{0}」變成了「{1}」。", L"One {0} in your deck became {1}.");
+        Add(L"event.scientist.vitalized", L"你失去了 {0} 點 HP，最大生命上限增加了 {1}。", L"You lost {0} HP and your max HP increased by {1}.");
 
         Add(L"remains.title", L"冒險者遺骸", L"Adventurer's Remains");
         Add(L"remains.desc", L"你在遺骸旁找到了兩個道具。", L"You found two items beside the remains.");

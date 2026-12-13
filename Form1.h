@@ -8,6 +8,8 @@
 #include "Data/ItemData.h"
 #include "GameLogic/CardRules.h"
 #include "AI/CpuAi.h"
+#include "Data/EventData.h"
+#include "GameLogic/EventRules.h"
 
 namespace CppCLRWinFormsProject {
 
@@ -203,9 +205,6 @@ namespace CppCLRWinFormsProject {
         array<CardDuel::StsButton^>^ eventButtons;
         int eventId;          // 0 = Blood Altar, 1 = Quiet Spring
         int eventStage;       // 0 = choose, 1 = pick card to remove, 2 = result
-        String^ eventResultKey;
-        int eventResultValue;
-        int eventResultRef;
         Panel^ remainsPanel;
         Label^ remainsIconA;
         Label^ remainsIconB;
@@ -213,14 +212,14 @@ namespace CppCLRWinFormsProject {
         Label^ remainsNameB;
         int remainsItemA;
         int remainsItemB;
-        literal int EventBloodPercent = 20;
-        literal int EventHealAmount = 3;
 
         Label^ rewardIconLabel;
         Label^ rewardNameLabel;
         Label^ rewardDescLabel;
         int rewardItem;
-        literal int MaxHp = CardDuel::GameConfig::MaxHp;
+        int MaxHp;               // 本次跑圖的最大生命（瘋狂科學家可提高）
+        int lastEventId;         // 避免連續遇到同一個事件
+        CardDuel::EventResult^ eventResult;
         CardDuel::MapNode^ hoverNode;
         Label^ battleInfoLabel;
         Panel^ playerHpBar;
@@ -775,6 +774,8 @@ namespace CppCLRWinFormsProject {
 
         void StartRun()
         {
+            MaxHp = CardDuel::GameConfig::MaxHp;
+            lastEventId = -1;
             runHp = MaxHp;
             ResetInventory();
             ResetRunDeck();
@@ -835,6 +836,7 @@ namespace CppCLRWinFormsProject {
 
         void InitializeGame()
         {
+            MaxHp = CardDuel::GameConfig::MaxHp;
             runHp = MaxHp;
             runDifficulty = 0;
             playerHand = gcnew List<CardType>();
@@ -913,8 +915,6 @@ namespace CppCLRWinFormsProject {
         // ------------------------------------------------------------------
         // Event node
         // ------------------------------------------------------------------
-        int EventBloodCost() { return Math::Max(1, MaxHp * EventBloodPercent / 100); }
-
         void BuildEventScreen()
         {
             eventPanel = MakeModal(560, 400);
@@ -952,20 +952,32 @@ namespace CppCLRWinFormsProject {
 
         String^ BuildEventResult()
         {
-            if (eventResultKey == L"event.altar.result")
-                return String::Format(Tr(eventResultKey), eventResultValue, ItemName(eventResultRef));
-            if (eventResultKey == L"event.spring.healed")
-                return String::Format(Tr(eventResultKey), eventResultValue);
-            if (eventResultKey == L"event.spring.removed")
-                return String::Format(Tr(eventResultKey), CardName(static_cast<CardType>(eventResultRef)));
-            return Tr(eventResultKey);
+            if (eventResult == nullptr) return L"";
+            String^ k = eventResult->Key;
+            int v = eventResult->Value, r = eventResult->Ref, r2 = eventResult->Ref2;
+            if (k == L"event.altar.result")
+                return String::Format(Tr(k), v, ItemName(r));
+            if (k == L"event.spring.healed")
+                return String::Format(Tr(k), v);
+            if (k == L"event.spring.removed")
+                return String::Format(Tr(k), CardName(static_cast<CardType>(r)));
+            if (k == L"event.casino.win")
+                return String::Format(Tr(k), ItemName(r), ItemName(v), ItemName(r2));
+            if (k == L"event.casino.lose")
+                return String::Format(Tr(k), ItemName(r));
+            if (k == L"event.scientist.morphed")
+                return String::Format(Tr(k), CardName(static_cast<CardType>(r)), CardName(static_cast<CardType>(v)));
+            if (k == L"event.scientist.vitalized")
+                return String::Format(Tr(k), v, r);
+            return Tr(k);
         }
 
-        // Everything is derived from (eventId, eventStage), so a language switch can just call this again.
+        // Everything is derived from (eventId, eventStage, eventResult), so a language switch can just call this again.
         void RefreshEventText()
         {
             for (int i = 0; i < 4; ++i) eventButtons[i]->Visible = false;
-            eventTitleLabel->Text = Tr(eventId == 0 ? L"event.altar.title" : L"event.spring.title");
+            CardDuel::EventKind kind = CardDuel::EventData::FromIndex(eventId);
+            eventTitleLabel->Text = Tr(CardDuel::EventData::TitleKey(kind));
 
             if (eventStage == 2) {
                 eventDescLabel->Text = BuildEventResult();
@@ -973,9 +985,9 @@ namespace CppCLRWinFormsProject {
                 return;
             }
 
-            if (eventId == 0) {
-                int cost = EventBloodCost();
-                bool canPay = runHp > cost;   // never allow the offering to kill the player
+            if (kind == CardDuel::EventKind::BloodAltar) {
+                int cost = CardDuel::EventRules::BloodCost(MaxHp);
+                bool canPay = CardDuel::EventRules::CanAltar(runHp, MaxHp);
                 String^ desc = Tr(L"event.altar.desc");
                 if (!canPay) desc += L"\r\n" + Tr(L"event.altar.weak");
                 eventDescLabel->Text = desc;
@@ -984,6 +996,38 @@ namespace CppCLRWinFormsProject {
                 return;
             }
 
+            if (kind == CardDuel::EventKind::Casino) {
+                bool canBet = CardDuel::EventRules::ItemTotal(playerItemCounts) > 0;
+                String^ desc = Tr(L"event.casino.desc");
+                if (!canBet) desc += L"\r\n" + Tr(L"event.casino.noitem");
+                eventDescLabel->Text = desc;
+                SetEventButton(0, Tr(L"event.casino.bet"), canBet, true);
+                SetEventButton(1, Tr(L"event.leave"), true, false);
+                return;
+            }
+
+            if (kind == CardDuel::EventKind::MadScientist) {
+                if (eventStage == 1) {
+                    eventDescLabel->Text = Tr(L"event.scientist.pick");
+                    for (int t = 0; t < 3; ++t)
+                        SetEventButton(t, String::Format(L"{0}  x{1}",
+                            CardName(static_cast<CardType>(t)), runDeckCounts[t]), runDeckCounts[t] > 0, false);
+                    SetEventButton(3, Tr(L"ui.back"), true, false);
+                    return;
+                }
+                int cost = CardDuel::EventRules::VitalityCost(runHp);
+                int gain = CardDuel::EventRules::VitalityGain(MaxHp);
+                bool canPay = runHp > cost;
+                String^ desc = Tr(L"event.scientist.desc");
+                if (!canPay) desc += L"\r\n" + Tr(L"event.scientist.weak");
+                eventDescLabel->Text = desc;
+                SetEventButton(0, Tr(L"event.scientist.morph"), true, true);
+                SetEventButton(1, String::Format(Tr(L"event.scientist.vital"), cost, gain), canPay, false);
+                SetEventButton(2, Tr(L"event.leave"), true, false);
+                return;
+            }
+
+            // Quiet Spring
             if (eventStage == 1) {
                 eventDescLabel->Text = Tr(L"event.spring.pick");
                 for (int t = 0; t < 3; ++t)
@@ -992,21 +1036,22 @@ namespace CppCLRWinFormsProject {
                 SetEventButton(3, Tr(L"ui.back"), true, false);
                 return;
             }
-
-            bool canRemove = DeckSize() > MinDeckSize;
+            bool canRemove = CardDuel::EventRules::CanRemoveCard(runDeckCounts);
             String^ desc = Tr(L"event.spring.desc");
             if (!canRemove) desc += L"\r\n" + Tr(L"event.spring.small");
             eventDescLabel->Text = desc;
-            SetEventButton(0, String::Format(Tr(L"event.spring.heal"), EventHealAmount), true, true);
+            SetEventButton(0, String::Format(Tr(L"event.spring.heal"), CardDuel::EventData::SpringHealAmount), true, true);
             SetEventButton(1, Tr(L"event.spring.remove"), canRemove, false);
             SetEventButton(2, Tr(L"event.leave"), true, false);
         }
 
         void ShowEventScreen()
         {
-            eventId = rng->Next(2);   // add more events later: rng->Next(<count>)
+            int next;
+            do { next = rng->Next(CardDuel::EventData::Count); } while (next == lastEventId);
+            eventId = lastEventId = next;
             eventStage = 0;
-            eventResultKey = L"";
+            eventResult = nullptr;
             RefreshEventText();
             eventPanel->Visible = true;
             eventPanel->BringToFront();
@@ -1023,50 +1068,69 @@ namespace CppCLRWinFormsProject {
                 return;
             }
 
-            if (eventId == 0) {
+            CardDuel::EventKind kind = CardDuel::EventData::FromIndex(eventId);
+            CardDuel::EventResult^ r = nullptr;
+
+            if (kind == CardDuel::EventKind::BloodAltar) {
                 if (opt == 0) {
-                    int cost = EventBloodCost();
-                    if (runHp <= cost) return;
-                    runHp -= cost;
-                    int item = rng->Next(CardDuel::ItemDatabase::Count);
-                    ++playerItemCounts[item];
-                    eventResultKey = L"event.altar.result";
-                    eventResultValue = cost;
-                    eventResultRef = item;
+                    r = CardDuel::EventRules::Altar(runHp, MaxHp, playerItemCounts, rng);
+                    if (r == nullptr) return;
                 }
-                else {
-                    eventResultKey = L"event.left";
-                }
+                else r = CardDuel::EventRules::Leave();
                 eventStage = 2;
             }
-            else if (eventStage == 1) {
-                if (opt == 3) {
-                    eventStage = 0;
+            else if (kind == CardDuel::EventKind::QuietSpring) {
+                if (eventStage == 1) {
+                    if (opt == 3) eventStage = 0;
+                    else {
+                        r = CardDuel::EventRules::SpringRemove(runDeckCounts, opt);
+                        if (r != nullptr) eventStage = 2;
+                    }
                 }
-                else if (opt >= 0 && opt < 3 && runDeckCounts[opt] > 0 && DeckSize() > MinDeckSize) {
-                    --runDeckCounts[opt];
-                    eventResultKey = L"event.spring.removed";
-                    eventResultRef = opt;
-                    eventStage = 2;
-                }
-            }
-            else {
-                if (opt == 0) {
-                    int before = runHp;
-                    runHp = Math::Min(MaxHp, runHp + EventHealAmount);
-                    eventResultKey = L"event.spring.healed";
-                    eventResultValue = runHp - before;
+                else if (opt == 0) {
+                    r = CardDuel::EventRules::SpringHeal(runHp, MaxHp);
                     eventStage = 2;
                 }
                 else if (opt == 1) {
-                    if (DeckSize() <= MinDeckSize) return;
+                    if (!CardDuel::EventRules::CanRemoveCard(runDeckCounts)) return;
                     eventStage = 1;
                 }
                 else {
-                    eventResultKey = L"event.left";
+                    r = CardDuel::EventRules::Leave();
                     eventStage = 2;
                 }
             }
+            else if (kind == CardDuel::EventKind::Casino) {
+                if (opt == 0) {
+                    r = CardDuel::EventRules::Gamble(playerItemCounts, rng);
+                    if (r == nullptr) return;
+                }
+                else r = CardDuel::EventRules::Leave();
+                eventStage = 2;
+            }
+            else {   // Mad Scientist
+                if (eventStage == 1) {
+                    if (opt == 3) eventStage = 0;
+                    else {
+                        r = CardDuel::EventRules::Transmute(runDeckCounts, opt, rng);
+                        if (r != nullptr) eventStage = 2;
+                    }
+                }
+                else if (opt == 0) {
+                    eventStage = 1;
+                }
+                else if (opt == 1) {
+                    r = CardDuel::EventRules::Vitality(runHp, MaxHp);
+                    if (r == nullptr) return;
+                    eventStage = 2;
+                }
+                else {
+                    r = CardDuel::EventRules::Leave();
+                    eventStage = 2;
+                }
+            }
+
+            if (r != nullptr) eventResult = r;
             RefreshMap();         // refresh the HP label
             RefreshEventText();
         }
