@@ -25,6 +25,17 @@ namespace CardDuel
         }
     };
 
+    // Exchange area between Form1 (owns the run state) and the event screen.
+    // Items / Deck are shared arrays; Hp / MaxHp are copied in before and read back after.
+    public ref class EventContext sealed
+    {
+    public:
+        int Hp;
+        int MaxHp;
+        array<int>^ Items;
+        array<int>^ Deck;
+    };
+
     public ref class EventRules abstract sealed
     {
     public:

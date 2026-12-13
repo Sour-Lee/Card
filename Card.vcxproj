@@ -144,6 +144,7 @@
     <ClInclude Include="Resource.h" />
     <ClInclude Include="Data\Strings.h" />
     <ClInclude Include="GameLogic\MapGenerator.h" />
+    <ClInclude Include="UI\EventScreen.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AssemblyInfo.cpp" />

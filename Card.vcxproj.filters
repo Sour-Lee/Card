@@ -53,6 +53,9 @@
     <ClInclude Include="GameLogic\EventRules.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="UI\EventScreen.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CppCLR_WinFormsProject.cpp">

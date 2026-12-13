@@ -10,6 +10,7 @@
 #include "AI/CpuAi.h"
 #include "Data/EventData.h"
 #include "GameLogic/EventRules.h"
+#include "UI/EventScreen.h"
 
 namespace CppCLRWinFormsProject {
 
@@ -199,12 +200,6 @@ namespace CppCLRWinFormsProject {
         Label^ restDeckLabel;
         Panel^ rewardPanel;
         // Event / Remains
-        Panel^ eventPanel;
-        Label^ eventTitleLabel;
-        Label^ eventDescLabel;
-        array<CardDuel::StsButton^>^ eventButtons;
-        int eventId;          // 0 = Blood Altar, 1 = Quiet Spring
-        int eventStage;       // 0 = choose, 1 = pick card to remove, 2 = result
         Panel^ remainsPanel;
         Label^ remainsIconA;
         Label^ remainsIconB;
@@ -218,8 +213,8 @@ namespace CppCLRWinFormsProject {
         Label^ rewardDescLabel;
         int rewardItem;
         int MaxHp;               // 本次跑圖的最大生命（瘋狂科學家可提高）
-        int lastEventId;         // 避免連續遇到同一個事件
-        CardDuel::EventResult^ eventResult;
+        CardDuel::EventScreen^ eventScreen;
+        CardDuel::EventContext^ eventCtx;
         CardDuel::MapNode^ hoverNode;
         Label^ battleInfoLabel;
         Panel^ playerHpBar;
@@ -568,7 +563,7 @@ namespace CppCLRWinFormsProject {
 
         bool MapModalOpen()
         {
-            return (eventPanel != nullptr && eventPanel->Visible) ||
+            return (eventScreen != nullptr && eventScreen->Visible) ||
                 (remainsPanel != nullptr && remainsPanel->Visible);
         }
 
@@ -775,7 +770,7 @@ namespace CppCLRWinFormsProject {
         void StartRun()
         {
             MaxHp = CardDuel::GameConfig::MaxHp;
-            lastEventId = -1;
+            if (eventScreen != nullptr) eventScreen->ResetHistory();
             runHp = MaxHp;
             ResetInventory();
             ResetRunDeck();
@@ -799,7 +794,7 @@ namespace CppCLRWinFormsProject {
             restPanel->Visible = false;
             restRemovePanel->Visible = false;
             mapPanel->Visible = true;
-            eventPanel->Visible = false;
+            eventScreen->Visible = false;
             remainsPanel->Visible = false;
             mapPanel->BringToFront();
             settingsPanel->BringToFront();
@@ -915,224 +910,45 @@ namespace CppCLRWinFormsProject {
         // ------------------------------------------------------------------
         // Event node
         // ------------------------------------------------------------------
+
         void BuildEventScreen()
         {
-            eventPanel = MakeModal(560, 400);
-
-            eventTitleLabel = MakeLabel(L"", 30, 20, 500, 40, 20, gold, true);
-            eventTitleLabel->TextAlign = ContentAlignment::MiddleCenter;
-            eventDescLabel = MakeLabel(L"", 40, 70, 480, 72, 11, Color::White, false);
-            eventDescLabel->TextAlign = ContentAlignment::MiddleCenter;
-            eventPanel->Controls->Add(eventTitleLabel);
-            eventPanel->Controls->Add(eventDescLabel);
-
-            eventButtons = gcnew array<CardDuel::StsButton^>(4);
-            for (int i = 0; i < 4; ++i) {
-                eventButtons[i] = MakeButton(L"", 70, 150 + i * 56, 420, 46, panel2, Color::White);
-                eventButtons[i]->Font = gcnew Drawing::Font(L"Segoe UI", 10.5f, FontStyle::Bold);
-                eventButtons[i]->Tag = i;
-                eventButtons[i]->Click += gcnew EventHandler(this, &Form1::OnEventOptionClick);
-                eventPanel->Controls->Add(eventButtons[i]);
-            }
-            eventPanel->Visible = false;
-            this->Controls->Add(eventPanel);
+            eventCtx = gcnew CardDuel::EventContext();
+            eventCtx->Items = playerItemCounts;   // shared arrays
+            eventCtx->Deck = runDeckCounts;
+            eventScreen = gcnew CardDuel::EventScreen(this->ClientSize.Width, this->ClientSize.Height, rng, eventCtx);
+            eventScreen->StateChanged += gcnew EventHandler(this, &Form1::OnEventStateChanged);
+            eventScreen->Finished += gcnew EventHandler(this, &Form1::OnEventFinished);
+            this->Controls->Add(eventScreen);
         }
 
-        void SetEventButton(int i, String^ text, bool enabled, bool primary)
+        void SyncFromEvent()
         {
-            CardDuel::StsButton^ b = eventButtons[i];
-            b->Text = text;
-            b->Enabled = enabled;
-            b->Visible = true;
-            b->Fill = primary ? gold : panel2;
-            b->ForeColor = primary ? Color::FromArgb(28, 28, 32) : Color::White;
-            b->Accent = primary ? Color::FromArgb(255, 236, 190) : gold;
-            b->Invalidate();
-        }
-
-        String^ BuildEventResult()
-        {
-            if (eventResult == nullptr) return L"";
-            String^ k = eventResult->Key;
-            int v = eventResult->Value, r = eventResult->Ref, r2 = eventResult->Ref2;
-            if (k == L"event.altar.result")
-                return String::Format(Tr(k), v, ItemName(r));
-            if (k == L"event.spring.healed")
-                return String::Format(Tr(k), v);
-            if (k == L"event.spring.removed")
-                return String::Format(Tr(k), CardName(static_cast<CardType>(r)));
-            if (k == L"event.casino.win")
-                return String::Format(Tr(k), ItemName(r), ItemName(v), ItemName(r2));
-            if (k == L"event.casino.lose")
-                return String::Format(Tr(k), ItemName(r));
-            if (k == L"event.scientist.morphed")
-                return String::Format(Tr(k), CardName(static_cast<CardType>(r)), CardName(static_cast<CardType>(v)));
-            if (k == L"event.scientist.vitalized")
-                return String::Format(Tr(k), v, r);
-            return Tr(k);
-        }
-
-        // Everything is derived from (eventId, eventStage, eventResult), so a language switch can just call this again.
-        void RefreshEventText()
-        {
-            for (int i = 0; i < 4; ++i) eventButtons[i]->Visible = false;
-            CardDuel::EventKind kind = CardDuel::EventData::FromIndex(eventId);
-            eventTitleLabel->Text = Tr(CardDuel::EventData::TitleKey(kind));
-
-            if (eventStage == 2) {
-                eventDescLabel->Text = BuildEventResult();
-                SetEventButton(0, Tr(L"ui.continue"), true, true);
-                return;
-            }
-
-            if (kind == CardDuel::EventKind::BloodAltar) {
-                int cost = CardDuel::EventRules::BloodCost(MaxHp);
-                bool canPay = CardDuel::EventRules::CanAltar(runHp, MaxHp);
-                String^ desc = Tr(L"event.altar.desc");
-                if (!canPay) desc += L"\r\n" + Tr(L"event.altar.weak");
-                eventDescLabel->Text = desc;
-                SetEventButton(0, String::Format(Tr(L"event.altar.take"), cost), canPay, true);
-                SetEventButton(1, Tr(L"event.leave"), true, false);
-                return;
-            }
-
-            if (kind == CardDuel::EventKind::Casino) {
-                bool canBet = CardDuel::EventRules::ItemTotal(playerItemCounts) > 0;
-                String^ desc = Tr(L"event.casino.desc");
-                if (!canBet) desc += L"\r\n" + Tr(L"event.casino.noitem");
-                eventDescLabel->Text = desc;
-                SetEventButton(0, Tr(L"event.casino.bet"), canBet, true);
-                SetEventButton(1, Tr(L"event.leave"), true, false);
-                return;
-            }
-
-            if (kind == CardDuel::EventKind::MadScientist) {
-                if (eventStage == 1) {
-                    eventDescLabel->Text = Tr(L"event.scientist.pick");
-                    for (int t = 0; t < 3; ++t)
-                        SetEventButton(t, String::Format(L"{0}  x{1}",
-                            CardName(static_cast<CardType>(t)), runDeckCounts[t]), runDeckCounts[t] > 0, false);
-                    SetEventButton(3, Tr(L"ui.back"), true, false);
-                    return;
-                }
-                int cost = CardDuel::EventRules::VitalityCost(runHp);
-                int gain = CardDuel::EventRules::VitalityGain(MaxHp);
-                bool canPay = runHp > cost;
-                String^ desc = Tr(L"event.scientist.desc");
-                if (!canPay) desc += L"\r\n" + Tr(L"event.scientist.weak");
-                eventDescLabel->Text = desc;
-                SetEventButton(0, Tr(L"event.scientist.morph"), true, true);
-                SetEventButton(1, String::Format(Tr(L"event.scientist.vital"), cost, gain), canPay, false);
-                SetEventButton(2, Tr(L"event.leave"), true, false);
-                return;
-            }
-
-            // Quiet Spring
-            if (eventStage == 1) {
-                eventDescLabel->Text = Tr(L"event.spring.pick");
-                for (int t = 0; t < 3; ++t)
-                    SetEventButton(t, String::Format(L"{0}  x{1}",
-                        CardName(static_cast<CardType>(t)), runDeckCounts[t]), runDeckCounts[t] > 0, false);
-                SetEventButton(3, Tr(L"ui.back"), true, false);
-                return;
-            }
-            bool canRemove = CardDuel::EventRules::CanRemoveCard(runDeckCounts);
-            String^ desc = Tr(L"event.spring.desc");
-            if (!canRemove) desc += L"\r\n" + Tr(L"event.spring.small");
-            eventDescLabel->Text = desc;
-            SetEventButton(0, String::Format(Tr(L"event.spring.heal"), CardDuel::EventData::SpringHealAmount), true, true);
-            SetEventButton(1, Tr(L"event.spring.remove"), canRemove, false);
-            SetEventButton(2, Tr(L"event.leave"), true, false);
+            runHp = eventCtx->Hp;
+            MaxHp = eventCtx->MaxHp;
         }
 
         void ShowEventScreen()
         {
-            int next;
-            do { next = rng->Next(CardDuel::EventData::Count); } while (next == lastEventId);
-            eventId = lastEventId = next;
-            eventStage = 0;
-            eventResult = nullptr;
-            RefreshEventText();
-            eventPanel->Visible = true;
-            eventPanel->BringToFront();
+            eventCtx->Hp = runHp;
+            eventCtx->MaxHp = MaxHp;
+            eventCtx->Items = playerItemCounts;
+            eventCtx->Deck = runDeckCounts;
+            eventScreen->Begin();
             settingsPanel->BringToFront();
         }
 
-        void OnEventOptionClick(Object^ sender, EventArgs^ e)
+        void OnEventStateChanged(Object^ sender, EventArgs^ e)
         {
-            int opt = safe_cast<int>(safe_cast<Button^>(sender)->Tag);
-
-            if (eventStage == 2) {
-                eventPanel->Visible = false;
-                RefreshMap();
-                return;
-            }
-
-            CardDuel::EventKind kind = CardDuel::EventData::FromIndex(eventId);
-            CardDuel::EventResult^ r = nullptr;
-
-            if (kind == CardDuel::EventKind::BloodAltar) {
-                if (opt == 0) {
-                    r = CardDuel::EventRules::Altar(runHp, MaxHp, playerItemCounts, rng);
-                    if (r == nullptr) return;
-                }
-                else r = CardDuel::EventRules::Leave();
-                eventStage = 2;
-            }
-            else if (kind == CardDuel::EventKind::QuietSpring) {
-                if (eventStage == 1) {
-                    if (opt == 3) eventStage = 0;
-                    else {
-                        r = CardDuel::EventRules::SpringRemove(runDeckCounts, opt);
-                        if (r != nullptr) eventStage = 2;
-                    }
-                }
-                else if (opt == 0) {
-                    r = CardDuel::EventRules::SpringHeal(runHp, MaxHp);
-                    eventStage = 2;
-                }
-                else if (opt == 1) {
-                    if (!CardDuel::EventRules::CanRemoveCard(runDeckCounts)) return;
-                    eventStage = 1;
-                }
-                else {
-                    r = CardDuel::EventRules::Leave();
-                    eventStage = 2;
-                }
-            }
-            else if (kind == CardDuel::EventKind::Casino) {
-                if (opt == 0) {
-                    r = CardDuel::EventRules::Gamble(playerItemCounts, rng);
-                    if (r == nullptr) return;
-                }
-                else r = CardDuel::EventRules::Leave();
-                eventStage = 2;
-            }
-            else {   // Mad Scientist
-                if (eventStage == 1) {
-                    if (opt == 3) eventStage = 0;
-                    else {
-                        r = CardDuel::EventRules::Transmute(runDeckCounts, opt, rng);
-                        if (r != nullptr) eventStage = 2;
-                    }
-                }
-                else if (opt == 0) {
-                    eventStage = 1;
-                }
-                else if (opt == 1) {
-                    r = CardDuel::EventRules::Vitality(runHp, MaxHp);
-                    if (r == nullptr) return;
-                    eventStage = 2;
-                }
-                else {
-                    r = CardDuel::EventRules::Leave();
-                    eventStage = 2;
-                }
-            }
-
-            if (r != nullptr) eventResult = r;
+            SyncFromEvent();
             RefreshMap();         // refresh the HP label
-            RefreshEventText();
+        }
+
+        void OnEventFinished(Object^ sender, EventArgs^ e)
+        {
+            SyncFromEvent();
+            eventScreen->Visible = false;
+            RefreshMap();
         }
 
         // ------------------------------------------------------------------
@@ -1416,7 +1232,7 @@ namespace CppCLRWinFormsProject {
             if (!roundAwaitingContinue && !gameOver && resultLabel != nullptr && selectedCardIndex < 0)
                 resultLabel->Text = L"";
             if (rewardPanel != nullptr && rewardPanel->Visible) RefreshRewardText();
-            if (eventPanel != nullptr && eventPanel->Visible) RefreshEventText();
+            if (eventScreen != nullptr && eventScreen->Visible) eventScreen->RefreshText();
             if (remainsPanel != nullptr && remainsPanel->Visible) RefreshRemainsText();
             if (mapPanel != nullptr && gameMap != nullptr) RefreshMap();
             if (deckButton != nullptr) itemToolTip->SetToolTip(deckButton, Tr(L"ui.deck"));
@@ -2026,7 +1842,7 @@ namespace CppCLRWinFormsProject {
             if (itemBoxPanel != nullptr) itemBoxPanel->Visible = false;
             if (restPanel != nullptr) restPanel->Visible = false;
             if (restRemovePanel != nullptr) restRemovePanel->Visible = false;
-            if (eventPanel != nullptr) eventPanel->Visible = false;
+            if (eventScreen != nullptr) eventScreen->Visible = false;
             if (remainsPanel != nullptr) remainsPanel->Visible = false;
             introPendingMap = false;
             homePanel->Visible = true;
