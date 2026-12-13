@@ -342,4 +342,209 @@ void Form1::RedealIfNeeded() {
             usedCardHistory->Add(gcnew array<int>{ 0, -1, -1 });
             AddNote(Tr(L"log.redeal"));
         }
+
+// UI, rendering, map, event and run-screen implementations extracted from Form1.h.
+String^ Form1::Tr(String^ key) {
+
+String^ Form1::CardName(CardType card) {
+
+String^ Form1::ItemName(int index) {
+
+String^ Form1::ItemDesc(int index) {
+
+String^ Form1::ItemIconPath(int index) {
+
+int Form1::ItemIdx(ItemType t) {
+
+void Form1::RegisterLocalizedKey(Control^ control, String^ key) {
+
+void Form1::AddNote(String^ note) {
+
+void Form1::DrawTopBar(Object^ sender, PaintEventArgs^ e) {
+
+void Form1::DrawArena(Object^ sender, PaintEventArgs^ e) {
+
+void Form1::DrawHpBar(Object^ sender, PaintEventArgs^ e) {
+
+int Form1::FloorY(int floor) {
+
+int Form1::NodeSpacing() {
+
+Point Form1::NodeCenter(CardDuel::MapNode^ n) {
+
+int Form1::NodeRadius(CardDuel::MapNode^ n) {
+
+String^ Form1::NodeKey(CardDuel::MapNodeType t) {
+
+void Form1::BuildMapScreen() {
+
+bool Form1::IsSelectable(CardDuel::MapNode^ n) {
+
+CardDuel::MapNode^ Form1::NodeAt(Point p) {
+
+Color Form1::NodeInk(CardDuel::MapNodeType t) {
+
+void Form1::DrawNodeIcon(Graphics^ g, CardDuel::MapNodeType t, float cx, float cy, float s, Color ink, Color hole) {
+
+void Form1::RefreshMap() {
+
+void Form1::ScrollMapToCurrent() {
+
+bool Form1::MapModalOpen() {
+
+void Form1::OnMapMouseMove(Object^ sender, MouseEventArgs^ e) {
+
+void Form1::OnMapMouseClick(Object^ sender, MouseEventArgs^ e) {
+
+void Form1::EnterNode(CardDuel::MapNode^ node) {
+
+void Form1::DrawMap(Object^ sender, PaintEventArgs^ e) {
+
+int Form1::RestHealAmount() {
+
+int Form1::DeckSize() {
+
+void Form1::ResetRunDeck() {
+
+void Form1::ResetInventory() {
+
+void Form1::StartRun() {
+
+void Form1::ShowMapScreen() {
+
+void Form1::StartBattle(CardDuel::MapNode^ node) {
+
+void Form1::InitializeGame() {
+
+void Form1::StartNewGame() {
+
+void Form1::Shuffle(List<CardType>^ cards) {
+
+int Form1::CompareCards(CardType a, CardType b) {
+
+void Form1::BuildEventScreen() {
+
+void Form1::SyncFromEvent() {
+
+void Form1::ShowEventScreen() {
+
+void Form1::OnEventStateChanged(Object^ sender, EventArgs^ e) {
+
+void Form1::OnEventFinished(Object^ sender, EventArgs^ e) {
+
+void Form1::BuildRemainsScreen() {
+
+void Form1::RefreshRemainsText() {
+
+void Form1::ShowRemainsScreen() {
+
+void Form1::OnRemainsContinue(Object^ sender, EventArgs^ e) {
+
+String^ Form1::AssetPath(String^ relativePath) {
+
+Bitmap^ Form1::LoadAsset(String^ relativePath) {
+
+Bitmap^ Form1::LoadScaledAsset(String^ relativePath, int width, int height) {
+
+void Form1::LoadCardImages() {
+
+void Form1::LoadEnemyImages() {
+
+Bitmap^ Form1::LoadEnemyFileImage(String^ fileName) {
+
+Bitmap^ Form1::GetEnemyImage(CardDuel::EnemyData^ enemy) {
+
+void Form1::ShowCardBackImage(Label^ display) {
+
+void Form1::ShowCardImage(Label^ display, CardType card) {
+
+void Form1::ClearCardImage(Label^ display) {
+
+int Form1::CpuFanCount() {
+
+void Form1::DrawCpuHandFan(Object^ sender, PaintEventArgs^ e) {
+
+void Form1::FillDifficultyItems(ComboBox^ box) {
+
+void Form1::ApplyLanguage() {
+
+void Form1::OnLanguageChanged(Object^ sender, EventArgs^ e) {
+
+CardDuel::StsPanel^ Form1::MakeModal(int w, int h) {
+
+void Form1::BuildRewardScreen() {
+
+void Form1::BuildRestScreen() {
+
+void Form1::RefreshRestPanel() {
+
+String^ Form1::CardCountName(int type) {
+
+void Form1::ShowRestChoice() {
+
+void Form1::OnRestHeal(Object^ sender, EventArgs^ e) {
+
+void Form1::OnRestRemoveOpen(Object^ sender, EventArgs^ e) {
+
+void Form1::OnRestRemoveBack(Object^ sender, EventArgs^ e) {
+
+void Form1::OnRestCardPick(Object^ sender, EventArgs^ e) {
+
+void Form1::RefreshRewardText() {
+
+void Form1::ShowRewardScreen() {
+
+void Form1::OnRewardTake(Object^ sender, EventArgs^ e) {
+
+void Form1::OnRewardSkip(Object^ sender, EventArgs^ e) {
+
+void Form1::BuildInterface() {
+
+void Form1::BuildInitialCompositionScreen() {
+
+void Form1::ShowInitialCompositionScreen() {
+
+void Form1::OnInitialCompositionConfirm(Object^ sender, EventArgs^ e) {
+
+void Form1::BuildResultScreen() {
+
+void Form1::ShowEndGameScreen() {
+
+void Form1::OnReturnHome(Object^ sender, EventArgs^ e) {
+
+void Form1::BuildSettingsScreen() {
+
+void Form1::OnSettingsClick(Object^ sender, EventArgs^ e) {
+
+void Form1::OnDeckClick(Object^ sender, EventArgs^ e) {
+
+void Form1::OnSettingsBackClick(Object^ sender, EventArgs^ e) {
+
+void Form1::OnFormKeyDown(Object^ sender, KeyEventArgs^ e) {
+
+void Form1::ResetBoardDisplay() {
+
+void Form1::BuildHomeScreen() {
+
+void Form1::BuildDifficultyScreen() {
+
+void Form1::OnDifficultyConfirmed(Object^ sender, EventArgs^ e) {
+
+void Form1::OnStartGame(Object^ sender, EventArgs^ e) {
+
+void Form1::OnStartNewGameFromSettings(Object^ sender, EventArgs^ e) {
+
+void Form1::OnNewGame(Object^ sender, EventArgs^ e) {
+
+void Form1::OnExitGame(Object^ sender, EventArgs^ e) {
+
+Label^ Form1::MakeLabel(String^ text, int x, int y, int w, int h, float size, Color color, bool bold) {
+
+CardDuel::StsButton^ Form1::MakeButton(String^ text, int x, int y, int w, int h, Color back, Color fore) {
+
+void Form1::UpdateDeckTracker() {
+
+void Form1::RefreshItemButtons() {
+
+void Form1::UpdateInterface() {
 }
