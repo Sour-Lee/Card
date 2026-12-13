@@ -2438,9 +2438,13 @@ namespace CppCLRWinFormsProject {
                 playerCard = cpuCard;
                 cpuCard = exchanged;
                 AddNote(L"Purple Imp swapped your selected card with its chosen card!");
+                bool useChinese = CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW;
                 MessageBox::Show(
-                    L"Purple Imp used its ability! Your card was exchanged with the monster's chosen card.",
-                    L"Enemy Ability", MessageBoxButtons::OK, MessageBoxIcon::Warning);
+                    useChinese
+                        ? L"紫色小鬼發動技能！你選擇的牌已與怪物原本準備出的牌交換。"
+                        : L"Purple Imp used its ability! Your card was exchanged with the monster's chosen card.",
+                    useChinese ? L"怪物技能" : L"Enemy Ability",
+                    MessageBoxButtons::OK, MessageBoxIcon::Warning);
             }
 
             // Crystal Ball removes a different, unselected CPU card.
