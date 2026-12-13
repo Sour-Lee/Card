@@ -2299,8 +2299,8 @@ namespace CppCLRWinFormsProject {
             if (!purpleImpPreparationPending && enemyAbilityLogic->ShouldSwapCards(roundNumber)) {
                 purpleImpPreparationPending = true;
                 statusLabel->Text = CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW
-                    ? L"惡魔正在詠唱咒語……準備迎接牌面交換！選好後再次按下「翻開卡牌」。"
-                    : L"The demon is chanting a spell... prepare for the card swap! Choose your card, then press Reveal Cards.";
+                    ? L"惡魔正在詠唱咒語……"
+                    : L"The demon is chanting a spell...";
                 UpdateInterface();
                 return;
             }
