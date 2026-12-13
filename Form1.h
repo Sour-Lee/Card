@@ -10,6 +10,7 @@
 #include "AI/CpuAi.h"
 #include "Data/EventData.h"
 #include "GameLogic/EventRules.h"
+#include "GameLogic/EnemyAbilityLogic.h"
 #include "UI/EventScreen.h"
 
 namespace CppCLRWinFormsProject {
@@ -174,6 +175,7 @@ namespace CppCLRWinFormsProject {
         CardDuel::GameMap^ gameMap;
         CardDuel::MapNode^ currentNode;
         CardDuel::EnemyData^ currentEnemy;
+        CardDuel::EnemyAbilityLogic^ enemyAbilityLogic;
         Panel^ mapPanel;
         Panel^ mapHeaderPanel;
         Panel^ mapViewport;
@@ -815,6 +817,7 @@ namespace CppCLRWinFormsProject {
                 currentEnemy = CardDuel::EnemyDatabase::GetRandomElite(rng);
             else
                 currentEnemy = CardDuel::EnemyDatabase::GetRandomNormal(rng);
+            enemyAbilityLogic->BeginBattle(currentEnemy);
             enemySpriteIndex = currentEnemy->SpriteIndex;
             if (cpuEnemyDisplay != nullptr) {
                 Bitmap^ img = GetEnemyImage(currentEnemy);
@@ -845,6 +848,7 @@ namespace CppCLRWinFormsProject {
             deckTotals = gcnew array<int>(3);
             usedCardHistory = gcnew List<array<int>^>();
             roundNote = L"";
+            enemyAbilityLogic = gcnew CardDuel::EnemyAbilityLogic();
             runDeckCounts = gcnew array<int>(3);
             ResetRunDeck();
             ResetInventory();
@@ -2418,9 +2422,26 @@ namespace CppCLRWinFormsProject {
                 return;
             }
 
+            int roundHeal = enemyAbilityLogic->GetRoundStartHeal(roundNumber);
+            if (roundHeal > 0 && cpuHp < cpuMaxHp) {
+                int actualHeal = Math::Min(roundHeal, cpuMaxHp - cpuHp);
+                cpuHp += actualHeal;
+                AddNote(String::Format(L"{0} recovered {1} HP.", currentEnemy->DisplayName, actualHeal));
+            }
+
             CardType playerCard = playerHand[playerIndex];
             int cpuIndex = ChooseCpuCard();
             CardType cpuCard = cpuHand[cpuIndex];
+
+            if (enemyAbilityLogic->ShouldSwapCards(roundNumber)) {
+                CardType exchanged = playerCard;
+                playerCard = cpuCard;
+                cpuCard = exchanged;
+                AddNote(L"Purple Imp swapped your selected card with its chosen card!");
+                MessageBox::Show(
+                    L"Purple Imp used its ability! Your card was exchanged with the monster's chosen card.",
+                    L"Enemy Ability", MessageBoxButtons::OK, MessageBoxIcon::Warning);
+            }
 
             // Crystal Ball removes a different, unselected CPU card.
             if (crystalBallActive && cpuHand->Count > 1) {
@@ -2451,18 +2472,31 @@ namespace CppCLRWinFormsProject {
 
             int outcome = CompareCards(playerCard, cpuCard);
             playerHistory[static_cast<int>(playerCard)]++;
+            int redImpExtraDamage = enemyAbilityLogic->OnRoundResolved(outcome);
+            int crossbowExtraDamage = enemyAbilityLogic->GetEnemyWinBonusDamage(cpuCard, outcome);
 
             if (outcome == 0) {
                 resultLabel->Text = Tr(L"ui.tie");
                 resultLabel->ForeColor = gold;
+                if (enemyAbilityLogic->DealsDamageOnTie()) {
+                    int dealt = ApplyDamage(true, 1);
+                    AddNote(String::Format(L"{0} dealt {1} damage on the tie.", currentEnemy->DisplayName, dealt));
+                }
             }
             else if (outcome > 0) {
-                int dealt = ApplyDamage(false, 1 + playerBonusDamage);
+                int damage = (1 + playerBonusDamage) *
+                    enemyAbilityLogic->GetPlayerDamageMultiplier(playerCard);
+                int dealt = ApplyDamage(false, damage);
                 resultLabel->Text = String::Format(Tr(L"ui.round.win"), dealt);
                 resultLabel->ForeColor = Color::FromArgb(128, 218, 160);
+                if (redImpExtraDamage > 0) {
+                    int retaliation = ApplyDamage(true, redImpExtraDamage);
+                    AddNote(String::Format(L"Red Imp's rage dealt {0} extra damage.", retaliation));
+                }
             }
             else {
-                int dealt = ApplyDamage(true, 1 + cpuBonusDamage);
+                int damage = 1 + cpuBonusDamage + crossbowExtraDamage;
+                int dealt = ApplyDamage(true, damage);
                 resultLabel->Text = String::Format(Tr(L"ui.round.lose"), dealt);
                 resultLabel->ForeColor = Color::FromArgb(241, 115, 126);
             }
@@ -2478,6 +2512,23 @@ namespace CppCLRWinFormsProject {
                 resultLabel->Text = cpuHp <= 0 ? Tr(L"ui.victory.line") : Tr(L"ui.defeat.line");
                 resultLabel->ForeColor = gold;
                 statusLabel->Text = roundNote;
+
+                // Summoned enemies continue the same encounter. Preserve the player's
+                // remaining run HP, but reset the board and battle-local state.
+                if (cpuHp <= 0 && playerHp > 0) {
+                    CardDuel::EnemyData^ summoned = enemyAbilityLogic->GetDeathSpawn();
+                    if (summoned != nullptr) {
+                        runHp = playerHp;
+                        currentEnemy = summoned;
+                        enemyAbilityLogic->BeginBattle(currentEnemy);
+                        enemySpriteIndex = currentEnemy->SpriteIndex;
+                        Bitmap^ summonedImage = GetEnemyImage(currentEnemy);
+                        if (summonedImage != nullptr) cpuEnemyDisplay->Image = summonedImage;
+                        StartNewGame();
+                        ResetBoardDisplay();
+                        return;
+                    }
+                }
                 ShowEndGameScreen();
             }
             else {
@@ -2501,6 +2552,10 @@ namespace CppCLRWinFormsProject {
                 playerHp = Math::Max(0, playerHp - damage);
             }
             else {
+                if (enemyAbilityLogic->TryBlockEnemyDamage()) {
+                    AddNote(L"Blue Slime blocked the first damage it received!");
+                    return 0;
+                }
                 if (cpuShield > 0) {
                     --cpuShield;
                     AddNote(String::Format(Tr(L"log.shield"), Tr(L"ui.cpu")));
