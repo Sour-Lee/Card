@@ -107,6 +107,7 @@ namespace CppCLRWinFormsProject {
         int cpuBonusDamage;
         bool gameOver;
         bool roundAwaitingContinue;
+        bool purpleImpPreparationPending;
         bool playerUsedItemThisRound;
         bool crystalBallActive;
         array<int>^ playerHistory;
@@ -1967,6 +1968,7 @@ namespace CppCLRWinFormsProject {
                 cpuHp = 0;
                 gameOver = true;
                 roundAwaitingContinue = false;
+                purpleImpPreparationPending = false;
                 selectedCardIndex = -1;
                 settingsPanel->Visible = false;
                 itemBoxPanel->Visible = false;
@@ -2235,7 +2237,10 @@ namespace CppCLRWinFormsProject {
 
             if (playCardButton != nullptr) {
                 playCardButton->Visible = !gameOver;
-                playCardButton->Text = roundAwaitingContinue ? Tr(L"ui.continue") : Tr(L"ui.playcard");
+                playCardButton->Text = roundAwaitingContinue ? Tr(L"ui.continue") :
+                    (purpleImpPreparationPending
+                        ? (CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW ? L"翻開卡牌" : L"Reveal Cards")
+                        : Tr(L"ui.playcard"));
                 playCardButton->Enabled = !gameOver &&
                     (roundAwaitingContinue || (selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count));
             }
@@ -2265,7 +2270,7 @@ namespace CppCLRWinFormsProject {
             ShowCardBackImage(cpuCardDisplay);
             resultLabel->Text = L"";
             resultLabel->ForeColor = gold;
-            statusLabel->Text = L"";
+            if (!purpleImpPreparationPending) statusLabel->Text = L"";
             UpdateInterface();
         }
 
@@ -2288,6 +2293,17 @@ namespace CppCLRWinFormsProject {
             }
 
             if (selectedCardIndex < 0 || selectedCardIndex >= playerHand->Count) return;
+
+            // Purple Imp announces its spell before either card is revealed.
+            // The player gets another action to prepare or change the selected card.
+            if (!purpleImpPreparationPending && enemyAbilityLogic->ShouldSwapCards(roundNumber)) {
+                purpleImpPreparationPending = true;
+                statusLabel->Text = CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW
+                    ? L"惡魔正在詠唱咒語……準備迎接牌面交換！選好後再次按下「翻開卡牌」。"
+                    : L"The demon is chanting a spell... prepare for the card swap! Choose your card, then press Reveal Cards.";
+                UpdateInterface();
+                return;
+            }
             PlayRound(selectedCardIndex);
         }
 
@@ -2433,14 +2449,15 @@ namespace CppCLRWinFormsProject {
             int cpuIndex = ChooseCpuCard();
             CardType cpuCard = cpuHand[cpuIndex];
 
-            if (enemyAbilityLogic->ShouldSwapCards(roundNumber)) {
+            if (purpleImpPreparationPending) {
                 CardType exchanged = playerCard;
                 playerCard = cpuCard;
                 cpuCard = exchanged;
                 bool useChinese = CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW;
                 AddNote(useChinese
-                    ? L"惡魔正在詠唱咒語……你的牌已與怪物原本準備出的牌交換！"
-                    : L"The demon is chanting a spell... your card was exchanged with the monster's chosen card!");
+                    ? L"咒語完成！你的牌已與怪物原本準備出的牌交換！"
+                    : L"The spell is complete! Your card has been exchanged with the monster's chosen card!");
+                purpleImpPreparationPending = false;
             }
 
             // Crystal Ball removes a different, unselected CPU card.
