@@ -62,6 +62,9 @@ namespace CppCLRWinFormsProject {
             if (handCardImages != nullptr)
                 for (int i = 0; i < handCardImages->Length; ++i)
                     if (handCardImages[i] != nullptr) delete handCardImages[i];
+            if (usedCardImages != nullptr)
+                for (int i = 0; i < usedCardImages->Length; ++i)
+                    if (usedCardImages[i] != nullptr) delete usedCardImages[i];
             if (cardBackImage != nullptr) delete cardBackImage;
             if (fanBackImage != nullptr) delete fanBackImage;
             if (wizardAvatarImage != nullptr) delete wizardAvatarImage;
@@ -140,7 +143,9 @@ namespace CppCLRWinFormsProject {
         Panel^ cpuHandFanPanel;
         Label^ resultLabel;
         Label^ statusLabel;
-        Label^ battleLog;
+        array<Bitmap^>^ usedCardImages;
+        array<Label^>^ usedCardIcons;
+        array<Label^>^ usedCardCountLabels;
         Button^ playCardButton;
         Button^ settingsButton;
         Button^ itemBoxButton;
@@ -1194,6 +1199,10 @@ namespace CppCLRWinFormsProject {
             handCardImages[2] = LoadScaledAsset(L"Assets\\Cards\\card_scissors.png", 96, 134);
             cardBackImage = LoadScaledAsset(L"Assets\\Cards\\card_back.png", 75, 105);
             fanBackImage = LoadScaledAsset(L"Assets\\Cards\\card_back.png", 56, 82);
+            usedCardImages = gcnew array<Bitmap^>(3);
+            usedCardImages[0] = LoadScaledAsset(L"Assets\\Cards\\card_rock.png", 60, 84);
+            usedCardImages[1] = LoadScaledAsset(L"Assets\\Cards\\card_paper.png", 60, 84);
+            usedCardImages[2] = LoadScaledAsset(L"Assets\\Cards\\card_scissors.png", 60, 84);
         }
 
         void LoadEnemyImages()
@@ -1275,9 +1284,20 @@ namespace CppCLRWinFormsProject {
             display->Visible = false;
         }
 
+        // CPU 的牌在 PlayRound 才真正移出 cpuHand；
+        // 玩家選牌後中間已顯示 CPU 的牌背，所以扇形要先少畫一張。
+        int CpuFanCount()
+        {
+            int n = (cpuHand == nullptr) ? 0 : cpuHand->Count;
+            bool cpuCardPending = !gameOver && !roundAwaitingContinue &&
+                selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count;
+            if (cpuCardPending && n > 0) --n;
+            return n;
+        }
+
         void DrawCpuHandFan(Object^ sender, PaintEventArgs^ e)
         {
-            int count = cpuHand == nullptr ? 0 : cpuHand->Count;
+            int count = CpuFanCount();
             if (count == 0 || fanBackImage == nullptr) return;
             Graphics^ g = e->Graphics;
             g->InterpolationMode = Drawing2D::InterpolationMode::NearestNeighbor;
@@ -1746,10 +1766,23 @@ namespace CppCLRWinFormsProject {
             logTitle->TextAlign = ContentAlignment::MiddleCenter;
             logPanel->Controls->Add(logTitle);
 
-            battleLog = MakeLabel(L"", 14, 32, 196, 140, 9, Color::FromArgb(226, 205, 179), true);
-            battleLog->Font = gcnew Drawing::Font(L"Consolas", 9, FontStyle::Bold);
-            battleLog->TextAlign = ContentAlignment::TopLeft;
-            logPanel->Controls->Add(battleLog);
+            usedCardIcons = gcnew array<Label^>(3);
+            usedCardCountLabels = gcnew array<Label^>(3);
+            for (int i = 0; i < 3; ++i) {
+                int x = 12 + i * 70;
+
+                usedCardIcons[i] = MakeLabel(L"", x, 34, 60, 84, 9, Color::White, true);
+                usedCardIcons[i]->TextAlign = ContentAlignment::MiddleCenter;
+                usedCardIcons[i]->ImageAlign = ContentAlignment::MiddleCenter;
+                usedCardIcons[i]->Image = usedCardImages[i];
+                if (usedCardImages[i] == nullptr)
+                    usedCardIcons[i]->Text = CardName(static_cast<CardType>(i));
+                logPanel->Controls->Add(usedCardIcons[i]);
+
+                usedCardCountLabels[i] = MakeLabel(L"x0", x, 124, 60, 24, 12, Color::White, true);
+                usedCardCountLabels[i]->TextAlign = ContentAlignment::MiddleCenter;
+                logPanel->Controls->Add(usedCardCountLabels[i]);
+            }
 
             // ===== ITEM BOX (centred modal, usable from battle and from the map) =====
             itemBoxPanel = MakeModal(560, 440);
@@ -2014,6 +2047,11 @@ namespace CppCLRWinFormsProject {
         void OnDeckClick(Object^ sender, EventArgs^ e)
         {
             if (settingsPanel != nullptr) settingsPanel->Visible = false;
+            if (initialCompositionPanel->Visible) {
+                OnInitialCompositionConfirm(sender, e);
+                return;
+            }
+            if (itemBoxPanel != nullptr) itemBoxPanel->Visible = false;
             ShowInitialCompositionScreen();
         }
 
@@ -2246,25 +2284,16 @@ namespace CppCLRWinFormsProject {
         // ------------------------------------------------------------------
         void UpdateDeckTracker()
         {
-            if (battleLog == nullptr) return;
-            if (usedCardHistory->Count == 0) {
-                battleLog->Text = Tr(L"ui.cards.none");
-                return;
+            if (usedCardCountLabels == nullptr || discardPile == nullptr) return;
+            array<int>^ counts = gcnew array<int>(3);
+            for each (CardType c in discardPile) ++counts[static_cast<int>(c)];
+            for (int i = 0; i < 3; ++i) {
+                usedCardCountLabels[i]->Text = String::Format(L"x{0}", counts[i]);
+                // 沒用過的牌種顯示淡一點
+                usedCardCountLabels[i]->ForeColor = counts[i] > 0 ? Color::White : muted;
+                if (usedCardImages[i] == nullptr)
+                    usedCardIcons[i]->Text = CardName(static_cast<CardType>(i));  // 切語言時更新
             }
-            int maxLines = 9;
-            int start = Math::Max(0, usedCardHistory->Count - maxLines);
-            String^ view = L"";
-            for (int k = start; k < usedCardHistory->Count; ++k) {
-                array<int>^ entry = usedCardHistory[k];
-                if (entry[1] < 0)
-                    view += Tr(L"ui.round.marker") + L"\r\n";
-                else
-                    view += String::Format(L"R{0:00}  {1,-8}{2}",
-                        entry[0],
-                        Tr(entry[1] == 1 ? L"ui.player" : L"ui.cpu"),
-                        CardName(static_cast<CardType>(entry[2]))) + L"\r\n";
-            }
-            battleLog->Text = view;
         }
 
         // Item buttons depend on whether the player is on the map (view only) or in a round.
