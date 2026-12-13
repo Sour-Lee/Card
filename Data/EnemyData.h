@@ -42,13 +42,18 @@ namespace CardDuel
         static List<EnemyData^>^ CreateAll()
         {
             List<EnemyData^>^ list = gcnew List<EnemyData^>();
+			// ---- Normal Enemies ----
             list->Add(gcnew EnemyData(L"green_slime", L"Green Slime", EnemyRole::Normal, L"green_slime.png", 3));
             list->Add(gcnew EnemyData(L"blue_slime", L"Blue Slime", EnemyRole::Normal, L"blue_slime.png", 4));
+            list->Add(gcnew EnemyData(L"purple_imp", L"Purple Imp", EnemyRole::Normal, L"purple_imp.png", 5));
+            list->Add(gcnew EnemyData(L"red_imp", L"Red Imp", EnemyRole::Normal, L"red_imp.png", 4));
+			// ---- Elite Enemies ----
             list->Add(gcnew EnemyData(L"bandit_crossbow", L"Crossbow Bandit", EnemyRole::Elite, L"bandit_crossbow.png", 7));
             list->Add(gcnew EnemyData(L"bandit_dagger", L"Dagger Bandit", EnemyRole::Elite, L"bandit_dagger.png", 5));
             list->Add(gcnew EnemyData(L"large_slime", L"Large Slime", EnemyRole::Elite, L"large_slime.png", 5));
-            list->Add(gcnew EnemyData(L"purple_imp", L"Purple Imp", EnemyRole::Normal, L"purple_imp.png", 5));
-            list->Add(gcnew EnemyData(L"red_imp", L"Red Imp", EnemyRole::Normal, L"red_imp.png", 4));
+            list->Add(gcnew EnemyData(L"Skeleton_Soldier", L"Skeleton Soldier", EnemyRole::Elite, L"skeleton_soldier.png", 7));
+			// ---- Boss Enemies ----
+            list->Add(gcnew EnemyData(L"Colossal_Slime", L"Colossal Slime", EnemyRole::Boss, L"colossal_slime.png", 10));
             return list;
         }
 
