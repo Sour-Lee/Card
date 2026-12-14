@@ -1760,7 +1760,8 @@ void Form1::OnIntroPaint(Object^ sender, PaintEventArgs^ e) {
                 else story = L"My contract is to purge this labyrinth.\n...It seems they already know I'm here.";
             }
             Drawing::Font^ speakerFont = gcnew Drawing::Font(L"Consolas", 12.0f, FontStyle::Bold);
-            Drawing::Font^ storyFont = gcnew Drawing::Font(L"Consolas", 17.0f, FontStyle::Regular);
+            Drawing::Font^ storyFont = gcnew Drawing::Font(
+                zh ? L"Microsoft JhengHei" : L"Consolas", 17.0f, FontStyle::Regular);
             SolidBrush^ white = gcnew SolidBrush(Color::White);
             SolidBrush^ dim = gcnew SolidBrush(Color::FromArgb(170, 170, 170));
             g->DrawString(speaker, speakerFont, dim,
@@ -1770,11 +1771,10 @@ void Form1::OnIntroPaint(Object^ sender, PaintEventArgs^ e) {
             g->DrawString(shown, storyFont, white,
                 RectangleF((float)boxX + 26, (float)boxY + 48, (float)boxW - 52, (float)boxH - 58));
             if (visibleChars >= story->Length && ((introElapsedMs / 350) % 2 == 0)) {
-                Point tip[3] = {
-                    Point(boxX + boxW - 34, boxY + boxH - 27),
-                    Point(boxX + boxW - 18, boxY + boxH - 27),
-                    Point(boxX + boxW - 26, boxY + boxH - 15)
-                };
+                array<Point>^ tip = gcnew array<Point>(3);
+                tip[0] = Point(boxX + boxW - 34, boxY + boxH - 27);
+                tip[1] = Point(boxX + boxW - 18, boxY + boxH - 27);
+                tip[2] = Point(boxX + boxW - 26, boxY + boxH - 15);
                 SolidBrush^ prompt = gcnew SolidBrush(Color::White);
                 g->FillPolygon(prompt, tip);
                 delete prompt;
