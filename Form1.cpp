@@ -1701,7 +1701,7 @@ void Form1::BuildIntroScreen() {
 
             introSkipButton = MakeButton(
                 CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW ? L"跳過" : L"SKIP",
-                this->ClientSize.Width - 112, 16, 94, 38, Color::FromArgb(18, 18, 22), Color::White);
+                introPanel->ClientSize.Width - 112, 16, 94, 38, Color::FromArgb(18, 18, 22), Color::White);
             introSkipButton->Anchor = AnchorStyles::Top | AnchorStyles::Right;
             introSkipButton->Font = gcnew Drawing::Font(L"Consolas", 10.0f, FontStyle::Bold);
             introSkipButton->FlatStyle = FlatStyle::Flat;
