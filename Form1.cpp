@@ -1692,28 +1692,24 @@ void Form1::ResetBoardDisplay() {
 void Form1::BuildIntroScreen() {
             introElapsedMs = 0;
             introFinished = false;
-
-            // A short story sequence plays once before the home menu.
             introPanel = gcnew BufferedPanel();
             introPanel->Dock = DockStyle::Fill;
-            introPanel->BackColor = bg;
-            introPanel->BackgroundImage = dungeonBackgroundImage;
-            introPanel->BackgroundImageLayout = ImageLayout::Stretch;
+            introPanel->BackColor = Color::Black;
             introPanel->Paint += gcnew PaintEventHandler(this, &Form1::OnIntroPaint);
-
             introSkipButton = MakeButton(
                 CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW ? L"跳過" : L"SKIP",
-                this->ClientSize.Width - 112, 16, 94, 38, panel2, Color::White);
+                this->ClientSize.Width - 112, 16, 94, 38, Color::FromArgb(18, 18, 22), Color::White);
             introSkipButton->Anchor = AnchorStyles::Top | AnchorStyles::Right;
-            introSkipButton->Font = gcnew Drawing::Font(L"Segoe UI", 9.5f, FontStyle::Bold);
+            introSkipButton->Font = gcnew Drawing::Font(L"Consolas", 10.0f, FontStyle::Bold);
+            introSkipButton->FlatStyle = FlatStyle::Flat;
+            introSkipButton->FlatAppearance->BorderColor = Color::White;
+            introSkipButton->FlatAppearance->BorderSize = 1;
             introSkipButton->Click += gcnew EventHandler(this, &Form1::OnIntroSkip);
             introPanel->Controls->Add(introSkipButton);
-
             homePanel->Visible = false;
             settingsPanel->Visible = false;
             this->Controls->Add(introPanel);
             introPanel->BringToFront();
-
             introTimer = gcnew Timer();
             introTimer->Interval = 40;
             introTimer->Tick += gcnew EventHandler(this, &Form1::OnIntroTick);
@@ -1722,118 +1718,79 @@ void Form1::BuildIntroScreen() {
 
 void Form1::OnIntroPaint(Object^ sender, PaintEventArgs^ e) {
             Graphics^ g = e->Graphics;
-            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+            g->SmoothingMode = Drawing2D::SmoothingMode::None;
             int w = introPanel->ClientSize.Width;
             int h = introPanel->ClientSize.Height;
-            if (dungeonBackgroundImage != nullptr)
-                g->DrawImage(dungeonBackgroundImage, Rectangle(0, 0, w, h));
+            g->Clear(Color::Black);
+            const int sceneDuration = 4200;
+            int phase = Math::Min(2, introElapsedMs / sceneDuration);
+            int phaseElapsed = introElapsedMs - phase * sceneDuration;
+            Bitmap^ scene = (introSceneImages != nullptr && phase < introSceneImages->Length)
+                ? introSceneImages[phase] : nullptr;
+            int imageHeight = (int)(h * 0.64f);
+            if (scene != nullptr)
+                g->DrawImage(scene, Rectangle(0, 0, w, imageHeight));
+            else if (phase == 0 && wizardBigImage != nullptr)
+                g->DrawImage(wizardBigImage, Rectangle((w - 260) / 2, 70, 260, 260));
 
-            SolidBrush^ shade = gcnew SolidBrush(Color::FromArgb(190, 10, 7, 13));
-            g->FillRectangle(shade, 0, 0, w, h);
-            delete shade;
+            SolidBrush^ black = gcnew SolidBrush(Color::Black);
+            g->FillRectangle(black, 0, imageHeight, w, h - imageHeight);
+            delete black;
+            int boxX = (int)(w * 0.055f);
+            int boxY = imageHeight + (int)((h - imageHeight) * 0.12f);
+            int boxW = w - boxX * 2;
+            int boxH = h - boxY - (int)(h * 0.055f);
+            Rectangle dialogRect(boxX, boxY, boxW, boxH);
+            SolidBrush^ dialogFill = gcnew SolidBrush(Color::Black);
+            Pen^ dialogBorder = gcnew Pen(Color::White, 3.0f);
+            g->FillRectangle(dialogFill, dialogRect);
+            g->DrawRectangle(dialogBorder, dialogRect);
 
-            int cx = w / 2;
-            int cy = 350;
-            float pulse = 1.0f + (float)Math::Sin(introElapsedMs / 260.0) * 0.07f;
-            float radius = 150.0f * pulse;
-            Pen^ outerRing = gcnew Pen(Color::FromArgb(175, 226, 177, 112), 2.2f);
-            Pen^ innerRing = gcnew Pen(Color::FromArgb(95, 226, 177, 112), 1.2f);
-            g->DrawEllipse(outerRing, cx - radius, cy - radius, radius * 2, radius * 2);
-            g->DrawEllipse(innerRing, cx - radius * 0.76f, cy - radius * 0.76f,
-                radius * 1.52f, radius * 1.52f);
-
-            // Rotating rune-like spokes make the magic circle feel alive.
-            for (int i = 0; i < 12; ++i) {
-                float angle = (float)(i * Math::PI / 6.0 + introElapsedMs / 900.0);
-                float x1 = cx + (float)Math::Cos(angle) * radius * 0.78f;
-                float y1 = cy + (float)Math::Sin(angle) * radius * 0.78f;
-                float x2 = cx + (float)Math::Cos(angle) * radius * 0.96f;
-                float y2 = cy + (float)Math::Sin(angle) * radius * 0.96f;
-                g->DrawLine(innerRing, x1, y1, x2, y2);
-            }
-
-            // The wizard rises into the circle during the first part of the intro.
-            float appear = Math::Min(1.0f, introElapsedMs / 1500.0f);
-            int wizardSize = 250;
-            int wizardX = cx - wizardSize / 2;
-            int wizardY = 185 + (int)((1.0f - appear) * 65.0f);
-            if (wizardBigImage != nullptr)
-                g->DrawImage(wizardBigImage, Rectangle(wizardX, wizardY, wizardSize, wizardSize));
-
-            Drawing::Font^ titleFont = gcnew Drawing::Font(L"Georgia", 27, FontStyle::Bold);
-            Drawing::Font^ storyFont = gcnew Drawing::Font(L"Segoe UI", 14, FontStyle::Regular);
-            Drawing::Font^ smallFont = gcnew Drawing::Font(L"Segoe UI", 10, FontStyle::Italic);
-            SolidBrush^ titleBrush = gcnew SolidBrush(gold);
-            SolidBrush^ storyBrush = gcnew SolidBrush(Color::FromArgb(238, 232, 220));
-            SolidBrush^ smallBrush = gcnew SolidBrush(muted);
-            StringFormat^ centered = gcnew StringFormat();
-            centered->Alignment = StringAlignment::Center;
-            centered->LineAlignment = StringAlignment::Center;
-
-            g->DrawString(Tr(L"ui.title"), titleFont, titleBrush,
-                RectangleF(40.0f, 62.0f, (float)w - 80.0f, 54.0f), centered);
-
-            int phase = introElapsedMs / 1800;
-            String^ story;
-            String^ subtitle;
             bool zh = CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW;
+            String^ speaker = zh ? L"巫師" : L"WIZARD";
+            String^ story;
             if (zh) {
-                if (phase == 0) {
-                    story = L"一座被詛咒的迷宮吞噬了周遭的村落。";
-                    subtitle = L"黑暗正從迷宮深處蔓延。";
-                }
-                else if (phase == 1) {
-                    story = L"惡魔盤據其中，無人能夠全身而退。";
-                    subtitle = L"村民只能向最後的希望求援。";
-                }
-                else if (phase == 2) {
-                    story = L"一名巫師接受委託，踏上清除惡魔的旅程。";
-                    subtitle = L"你的目標：深入迷宮，擊敗所有惡魔。";
-                }
-                else {
-                    story = L"迷宮的大門已經敞開。";
-                    subtitle = L"準備好迎接你的命運了嗎？";
-                }
+                if (phase == 0) story = L"……頭好痛。\n我似乎在某個地牢裡醒來了。";
+                else if (phase == 1) story = L"我的道具袋和卡組都在。\n至少，準備工作沒有白費。";
+                else story = L"委託是清除這座迷宮裡的惡魔。\n……看來牠們已經知道我來了。";
             }
             else {
-                if (phase == 0) {
-                    story = L"A cursed labyrinth has swallowed the lands nearby.";
-                    subtitle = L"Darkness is spreading from its depths.";
-                }
-                else if (phase == 1) {
-                    story = L"Demons now rule its halls, and none return alive.";
-                    subtitle = L"The desperate villagers seek one final hope.";
-                }
-                else if (phase == 2) {
-                    story = L"A wizard accepts the contract to purge the demons.";
-                    subtitle = L"Enter the labyrinth. Defeat every demon within.";
-                }
-                else {
-                    story = L"The gates of the labyrinth are open.";
-                    subtitle = L"Your journey begins now.";
-                }
+                if (phase == 0) story = L"...My head hurts.\nI seem to have awakened in a dungeon.";
+                else if (phase == 1) story = L"My item pouch and deck are here.\nAt least I still have what I need.";
+                else story = L"My contract is to purge this labyrinth.\n...It seems they already know I'm here.";
             }
-
-            g->DrawString(story, storyFont, storyBrush,
-                RectangleF(70.0f, 535.0f, (float)w - 140.0f, 42.0f), centered);
-            g->DrawString(subtitle, smallFont, smallBrush,
-                RectangleF(70.0f, 580.0f, (float)w - 140.0f, 30.0f), centered);
-
-            delete centered;
-            delete smallBrush;
-            delete storyBrush;
-            delete titleBrush;
-            delete smallFont;
+            Drawing::Font^ speakerFont = gcnew Drawing::Font(L"Consolas", 12.0f, FontStyle::Bold);
+            Drawing::Font^ storyFont = gcnew Drawing::Font(L"Consolas", 17.0f, FontStyle::Regular);
+            SolidBrush^ white = gcnew SolidBrush(Color::White);
+            SolidBrush^ dim = gcnew SolidBrush(Color::FromArgb(170, 170, 170));
+            g->DrawString(speaker, speakerFont, dim,
+                RectangleF((float)boxX + 24, (float)boxY + 13, (float)boxW - 48, 24));
+            int visibleChars = Math::Min(story->Length, phaseElapsed / 34);
+            String^ shown = story->Substring(0, visibleChars);
+            g->DrawString(shown, storyFont, white,
+                RectangleF((float)boxX + 26, (float)boxY + 48, (float)boxW - 52, (float)boxH - 58));
+            if (visibleChars >= story->Length && ((introElapsedMs / 350) % 2 == 0)) {
+                Point tip[3] = {
+                    Point(boxX + boxW - 34, boxY + boxH - 27),
+                    Point(boxX + boxW - 18, boxY + boxH - 27),
+                    Point(boxX + boxW - 26, boxY + boxH - 15)
+                };
+                SolidBrush^ prompt = gcnew SolidBrush(Color::White);
+                g->FillPolygon(prompt, tip);
+                delete prompt;
+            }
+            delete dim;
+            delete white;
             delete storyFont;
-            delete titleFont;
-            delete innerRing;
-            delete outerRing;
+            delete speakerFont;
+            delete dialogBorder;
+            delete dialogFill;
         }
 
 void Form1::OnIntroTick(Object^ sender, EventArgs^ e) {
             introElapsedMs += introTimer->Interval;
             if (introPanel != nullptr) introPanel->Invalidate();
-            if (introElapsedMs >= 7200) FinishIntro();
+            if (introElapsedMs >= 12600) FinishIntro();
         }
 
 void Form1::OnIntroSkip(Object^ sender, EventArgs^ e) {
@@ -1849,7 +1806,8 @@ void Form1::FinishIntro() {
                 homePanel->Visible = true;
                 homePanel->BringToFront();
             }
-            if (settingsPanel != nullptr) settingsPanel->BringToFront();
+            if (settingsPanel != nullptr && settingsPanel->Visible)
+                settingsPanel->BringToFront();
         }
 
 void Form1::BuildHomeScreen() {
