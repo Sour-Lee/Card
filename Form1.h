@@ -49,6 +49,10 @@ namespace CppCLRWinFormsProject {
             wizardBigImage = LoadScaledAsset(L"Assets\\UI\\wizard.png", 260, 260);
             inventoryBagImage = LoadScaledAsset(L"Assets\\UI\\inventory_bag.png", 96, 96);
             deckIconImage = LoadScaledAsset(L"Assets\\Cards\\Deck.png", 48, 48);
+            introSceneImages = gcnew array<Bitmap^>(3);
+            introSceneImages[0] = LoadAsset(L"Assets\\Intro\\intro_wake.jpg");
+            introSceneImages[1] = LoadAsset(L"Assets\\Intro\\intro_items.jpg");
+            introSceneImages[2] = LoadAsset(L"Assets\\Intro\\intro_door.jpg");
             InitializeGame();
             BuildInterface();
             BuildHomeScreen();
@@ -62,6 +66,9 @@ namespace CppCLRWinFormsProject {
             if (introTimer != nullptr) { introTimer->Stop(); delete introTimer; }
             if (components) delete components;
             // Cached images are shared by many controls; release them once here.
+            if (introSceneImages != nullptr)
+                for (int i = 0; i < introSceneImages->Length; ++i)
+                    if (introSceneImages[i] != nullptr) delete introSceneImages[i];
             if (cardImages != nullptr)
                 for (int i = 0; i < cardImages->Length; ++i)
                     if (cardImages[i] != nullptr) delete cardImages[i];
@@ -170,6 +177,7 @@ namespace CppCLRWinFormsProject {
         Timer^ introTimer;
         int introElapsedMs;
         bool introFinished;
+        array<Bitmap^>^ introSceneImages;
         Panel^ settingsPanel;
         Panel^ resultPanel;
         Label^ resultTitleLabel;
