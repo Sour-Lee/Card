@@ -45,8 +45,8 @@ namespace CppCLRWinFormsProject {
             LoadEnemyImages();
             dungeonBackgroundImage = LoadAsset(L"Assets\\Backgrounds\\dungeon_bg.png");
             battleTableImage = LoadAsset(L"Assets\\Backgrounds\\battle_table.png");
-            wizardAvatarImage = LoadScaledAsset(L"Assets\\UI\\wizard_avatar.png", 96, 96);
-            wizardBigImage = LoadScaledAsset(L"Assets\\UI\\wizard.png", 260, 260);
+            wizardAvatarImage = LoadScaledAsset(L"Assets\\UI\\wizard_avatar.png", 64, 64);
+            wizardBigImage = LoadScaledAsset(L"Assets\\UI\\wizard.png", 200, 250);
             inventoryBagImage = LoadScaledAsset(L"Assets\\UI\\inventory_bag.png", 96, 96);
             deckIconImage = LoadScaledAsset(L"Assets\\Cards\\Deck.png", 48, 48);
             introSceneImages = gcnew array<Bitmap^>(3);
