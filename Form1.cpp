@@ -1741,12 +1741,12 @@ void Form1::OnIntroPaint(Object^ sender, PaintEventArgs^ e) {
             if (zh) {
                 captions[0] = L"……頭好痛。這裡是什麼地方？";
                 captions[1] = L"道具袋和卡組都還在。";
-                captions[2] = L"委託內容：清除這座迷宮裡的惡魔。";
+                captions[2] = L"看來得想辦法穿越迷宮了";
             }
             else {
                 captions[0] = L"...My head hurts. Where am I?";
                 captions[1] = L"My pouch and deck are still here.";
-                captions[2] = L"My contract: purge the demons in this labyrinth.";
+                captions[2] = L"Looks like I'll have to find a way through the maze..";
             }
 
             Drawing::Font^ captionFont = gcnew Drawing::Font(

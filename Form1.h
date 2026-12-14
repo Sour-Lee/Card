@@ -50,9 +50,9 @@ namespace CppCLRWinFormsProject {
             inventoryBagImage = LoadScaledAsset(L"Assets\\UI\\inventory_bag.png", 96, 96);
             deckIconImage = LoadScaledAsset(L"Assets\\Cards\\Deck.png", 48, 48);
             introSceneImages = gcnew array<Bitmap^>(3);
-            introSceneImages[0] = LoadAsset(L"Assets\\Intro\\intro_wake.jpg");
-            introSceneImages[1] = LoadAsset(L"Assets\\Intro\\intro_items.jpg");
-            introSceneImages[2] = LoadAsset(L"Assets\\Intro\\intro_door.jpg");
+            introSceneImages[0] = LoadAsset(L"Assets\\Intro\\intro_wake.png");
+            introSceneImages[1] = LoadAsset(L"Assets\\Intro\\intro_items.png");
+            introSceneImages[2] = LoadAsset(L"Assets\\Intro\\intro_door.png");
             InitializeGame();
             BuildInterface();
             BuildHomeScreen();
