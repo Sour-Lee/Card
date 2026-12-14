@@ -66,6 +66,13 @@ namespace CardDuel
         Add(L"ui.deck",         L"卡組", L"Deck");
         Add(L"ui.back",         L"返回", L"Back");
         Add(L"ui.playcard",     L"出牌", L"Play Card");
+        Add(L"map.victory.forward", L"\u524d\u9032", L"Move Forward");
+        Add(L"map.victory.restart.prompt", L"\u8981\u4e0d\u8981\u91cd\u65b0\u958b\u59cb\u65b0\u7684\u4e00\u5c40\uff1f", L"Would you like to start a new run?");
+        Add(L"map.victory.panel1", L"\u6700\u5f8c\u4e00\u64ca\u7d42\u65bc\u64ca\u5012\u4e86\u9b54\u738b\u3002", L"The final blow brings the boss down.");
+        Add(L"map.victory.panel2", L"\u7a7f\u8d8a\u8ff7\u5bae\u76e1\u982d\u7684\u9580\u3002", L"You step through the maze's final door.");
+        Add(L"map.victory.panel3", L"\u8ff7\u5bae\u4e4b\u5916\uff0c\u9084\u6709\u65b0\u7684\u65c5\u7a0b\u3002", L"A new journey awaits beyond the maze.");
+        Add(L"map.victory.reveal", L"\u9ede\u64ca\u4ee5\u63ed\u9732", L"CLICK TO REVEAL");
+        Add(L"map.victory.continue", L"\u9ede\u64ca\u7e7c\u7e8c", L"CLICK TO CONTINUE");
         Add(L"ui.difficulty",   L"難度", L"Difficulty");
         Add(L"ui.language",     L"語言", L"Language");
         Add(L"ui.easy",         L"簡單", L"Easy");

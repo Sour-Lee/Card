@@ -557,6 +557,10 @@ void Form1::StartRun() {
             ResetRunDeck();
             currentNode = nullptr;
             hoverNode = nullptr;
+            bossVictoryAwaitingAdvance = false;
+            victoryAnimationActive = false;
+            victoryRevealedPanels = 0;
+            if (victoryPanel != nullptr) victoryPanel->Visible = false;
             gameMap = CardDuel::GameMap::Generate(rng);
             mapStatusLabel->Text = L"";
             currentEnemy = nullptr;
@@ -635,6 +639,10 @@ void Form1::StartNewGame() {
             playerShield = cpuShield = 0;
             playerBonusDamage = cpuBonusDamage = 0;
             gameOver = false;
+            bossVictoryAwaitingAdvance = false;
+            victoryAnimationActive = false;
+            victoryRevealedPanels = 0;
+            if (victoryPanel != nullptr) victoryPanel->Visible = false;
             if (resultPanel != nullptr) resultPanel->Visible = false;
             if (itemBoxPanel != nullptr) itemBoxPanel->Visible = false;
             roundAwaitingContinue = false;
@@ -1520,6 +1528,7 @@ void Form1::BuildResultScreen() {
 
 void Form1::ShowEndGameScreen() {
             if (resultPanel == nullptr) return;
+            if (bossVictoryAwaitingAdvance || victoryAnimationActive) return;
 
             bool won = cpuHp <= 0;
             bool bossWin = won && currentNode != nullptr && currentNode->Type == CardDuel::MapNodeType::Boss;
@@ -1532,7 +1541,7 @@ void Form1::ShowEndGameScreen() {
 
             resultTitleLabel->Text = won ? Tr(L"ui.victory") : Tr(L"ui.defeat");
             resultTitleLabel->ForeColor = won ? Color::FromArgb(128, 218, 160) : Color::FromArgb(241, 115, 126);
-            resultDetailLabel->Text = bossWin ? Tr(L"map.run.clear") : Tr(L"ui.defeat.detail");
+            resultDetailLabel->Text = bossWin ? Tr(L"map.victory.restart.prompt") : Tr(L"ui.defeat.detail");
             resultAgainButton->Visible = true;
             resultPanel->Visible = true;
             resultPanel->BringToFront();
@@ -1541,7 +1550,10 @@ void Form1::ShowEndGameScreen() {
 void Form1::OnReturnHome(Object^ sender, EventArgs^ e) {
             gameOver = false;
             roundAwaitingContinue = false;
+            bossVictoryAwaitingAdvance = false;
+            victoryAnimationActive = false;
             selectedCardIndex = -1;
+            if (victoryPanel != nullptr) victoryPanel->Visible = false;
             if (resultPanel != nullptr) resultPanel->Visible = false;
             if (settingsPanel != nullptr) settingsPanel->Visible = false;
             if (difficultyPanel != nullptr) difficultyPanel->Visible = false;
@@ -1666,6 +1678,7 @@ void Form1::OnFormKeyDown(Object^ sender, KeyEventArgs^ e) {
 
                 cpuHp = 0;
                 gameOver = true;
+                bossVictoryAwaitingAdvance = currentNode->Type == CardDuel::MapNodeType::Boss;
                 roundAwaitingContinue = false;
                 purpleImpPreparationPending = false;
                 selectedCardIndex = -1;
@@ -1838,6 +1851,132 @@ void Form1::FinishIntro() {
             }
             if (settingsPanel != nullptr && settingsPanel->Visible)
                 settingsPanel->BringToFront();
+        }
+
+void Form1::BuildVictoryScreen() {
+            victoryPanel = gcnew BufferedPanel();
+            victoryPanel->Dock = DockStyle::Fill;
+            victoryPanel->BackColor = Color::Black;
+            victoryPanel->Paint += gcnew PaintEventHandler(this, &Form1::OnVictoryPaint);
+            victoryPanel->MouseClick += gcnew MouseEventHandler(this, &Form1::OnVictoryPanelClick);
+            victoryPanel->Visible = false;
+            this->Controls->Add(victoryPanel);
+        }
+
+void Form1::StartVictoryAnimation() {
+            bossVictoryAwaitingAdvance = false;
+            victoryAnimationActive = true;
+            victoryRevealedPanels = 0;
+            if (settingsPanel != nullptr) settingsPanel->Visible = false;
+            if (resultPanel != nullptr) resultPanel->Visible = false;
+            victoryPanel->Visible = true;
+            victoryPanel->BringToFront();
+            victoryPanel->Invalidate();
+        }
+
+void Form1::OnVictoryPaint(Object^ sender, PaintEventArgs^ e) {
+            Graphics^ g = e->Graphics;
+            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+            int w = victoryPanel->ClientSize.Width;
+            int h = victoryPanel->ClientSize.Height;
+            g->Clear(Color::Black);
+            if (!victoryAnimationActive || w < 100 || h < 100) return;
+
+            int margin = Math::Max(6, Math::Min(w, h) / 100);
+            int gap = Math::Max(6, margin);
+            int topW = (w - margin * 2 - gap) / 2;
+            int topH = (h - margin * 2 - gap) / 2;
+            int bottomY = margin + topH + gap;
+            int bottomH = h - bottomY - margin;
+            array<Rectangle>^ panelRects = gcnew array<Rectangle>(3);
+            panelRects[0] = Rectangle(margin, margin, topW, topH);
+            panelRects[1] = Rectangle(margin + topW + gap, margin, topW, topH);
+            panelRects[2] = Rectangle(margin, bottomY, w - margin * 2, bottomH);
+
+            array<String^>^ captions = gcnew array<String^>{
+                Tr(L"map.victory.panel1"), Tr(L"map.victory.panel2"), Tr(L"map.victory.panel3") };
+            Drawing::Font^ captionFont = gcnew Drawing::Font(
+                CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW ? L"Microsoft JhengHei" : L"Consolas",
+                Math::Max(11.0f, (float)h * 0.021f), FontStyle::Bold);
+            SolidBrush^ white = gcnew SolidBrush(Color::White);
+            SolidBrush^ captionShade = gcnew SolidBrush(Color::FromArgb(190, 0, 0, 0));
+            Pen^ brightBorder = gcnew Pen(Color::FromArgb(235, 235, 235), 3.0f);
+            Pen^ darkBorder = gcnew Pen(Color::FromArgb(65, 65, 72), 3.0f);
+
+            for (int i = 0; i < 3; ++i) {
+                Rectangle r = panelRects[i];
+                Bitmap^ scene = victorySceneImages != nullptr && i < victorySceneImages->Length
+                    ? victorySceneImages[i] : nullptr;
+                if (i < victoryRevealedPanels) {
+                    if (scene != nullptr) {
+                        g->DrawImage(scene, r);
+                        int captionH = Math::Max(34, r.Height / 7);
+                        Rectangle captionRect(r.X, r.Bottom - captionH, r.Width, captionH);
+                        g->FillRectangle(captionShade, captionRect);
+                        StringFormat^ format = gcnew StringFormat();
+                        format->Alignment = StringAlignment::Center;
+                        format->LineAlignment = StringAlignment::Center;
+                        g->DrawString(captions[i], captionFont, white,
+                            RectangleF((float)captionRect.X + 8, (float)captionRect.Y + 2,
+                                (float)captionRect.Width - 16, (float)captionRect.Height - 4), format);
+                        delete format;
+                    }
+                    else {
+                        g->FillRectangle(Brushes::MidnightBlue, r);
+                        String^ missing = String::Format(L"Missing image: Assets\\Victory\\panel_{0}.png", i + 1);
+                        SizeF size = g->MeasureString(missing, captionFont);
+                        g->DrawString(missing, captionFont, Brushes::White,
+                            (float)r.X + (r.Width - size.Width) / 2.0f,
+                            (float)r.Y + (r.Height - size.Height) / 2.0f);
+                    }
+                    g->DrawRectangle(brightBorder, r);
+                }
+                else {
+                    g->FillRectangle(Brushes::Black, r);
+                    g->DrawRectangle(darkBorder, r);
+                    if (i == victoryRevealedPanels) {
+                        String^ hint = Tr(L"map.victory.reveal");
+                        Drawing::Font^ hintFont = gcnew Drawing::Font(L"Consolas", 11.0f, FontStyle::Regular);
+                        SizeF size = g->MeasureString(hint, hintFont);
+                        g->DrawString(hint, hintFont, Brushes::DimGray,
+                            (float)r.X + (r.Width - size.Width) / 2.0f,
+                            (float)r.Y + (r.Height - size.Height) / 2.0f);
+                        delete hintFont;
+                    }
+                }
+            }
+
+            if (victoryRevealedPanels >= 3) {
+                String^ prompt = Tr(L"map.victory.continue");
+                Drawing::Font^ promptFont = gcnew Drawing::Font(L"Consolas", 10.0f, FontStyle::Bold);
+                SizeF size = g->MeasureString(prompt, promptFont);
+                g->DrawString(prompt, promptFont, Brushes::White,
+                    (float)w - size.Width - (float)margin - 8.0f,
+                    (float)h - size.Height - 4.0f);
+                delete promptFont;
+            }
+
+            delete darkBorder;
+            delete brightBorder;
+            delete captionShade;
+            delete white;
+            delete captionFont;
+        }
+
+void Form1::OnVictoryPanelClick(Object^ sender, MouseEventArgs^ e) {
+            if (!victoryAnimationActive) return;
+            if (victoryRevealedPanels < 3) {
+                ++victoryRevealedPanels;
+                victoryPanel->Invalidate();
+                return;
+            }
+            FinishVictoryAnimation();
+        }
+
+void Form1::FinishVictoryAnimation() {
+            victoryAnimationActive = false;
+            victoryPanel->Invalidate();
+            ShowEndGameScreen();
         }
 
 void Form1::BuildHomeScreen() {
@@ -2069,13 +2208,14 @@ void Form1::UpdateInterface() {
             }
 
             if (playCardButton != nullptr) {
-                playCardButton->Visible = !gameOver;
-                playCardButton->Text = roundAwaitingContinue ? Tr(L"ui.continue") :
+                playCardButton->Visible = !gameOver || bossVictoryAwaitingAdvance;
+                playCardButton->Text = bossVictoryAwaitingAdvance ? Tr(L"map.victory.forward") :
+                    (roundAwaitingContinue ? Tr(L"ui.continue") :
                     (purpleImpPreparationPending
                         ? (CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW ? L"翻開卡牌" : L"Reveal Cards")
-                        : Tr(L"ui.playcard"));
-                playCardButton->Enabled = !gameOver &&
-                    (roundAwaitingContinue || (selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count));
+                        : Tr(L"ui.playcard")));
+                playCardButton->Enabled = bossVictoryAwaitingAdvance || (!gameOver &&
+                    (roundAwaitingContinue || (selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count)));
             }
 
             itemBoxButton->Enabled = !gameOver;
@@ -2086,7 +2226,10 @@ void Form1::UpdateInterface() {
             // showing, do not pop the result screen again (this used to also block the map bag).
             bool onMap = mapPanel != nullptr && mapPanel->Visible;
             if (rewardPanel != nullptr && rewardPanel->Visible) return;
-            if (gameOver && !onMap) { itemBoxPanel->Visible = false; ShowEndGameScreen(); }
+            if (gameOver && !onMap && !bossVictoryAwaitingAdvance && !victoryAnimationActive) {
+                itemBoxPanel->Visible = false;
+                ShowEndGameScreen();
+            }
         }
 
 void Form1::OnHandCardClick(Object^ sender, EventArgs^ e) {
@@ -2104,6 +2247,10 @@ void Form1::OnHandCardClick(Object^ sender, EventArgs^ e) {
         }
 
 void Form1::OnPlayCardClick(Object^ sender, EventArgs^ e) {
+            if (bossVictoryAwaitingAdvance) {
+                StartVictoryAnimation();
+                return;
+            }
             if (gameOver) return;
 
             if (roundAwaitingContinue) {
@@ -2364,6 +2511,8 @@ void Form1::PlayRound(int playerIndex) {
                         return;
                     }
                 }
+                if (cpuHp <= 0 && currentNode != nullptr && currentNode->Type == CardDuel::MapNodeType::Boss)
+                    bossVictoryAwaitingAdvance = true;
                 ShowEndGameScreen();
             }
             else {

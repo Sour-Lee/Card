@@ -193,6 +193,12 @@
     <CopyFileToFolders Include="Assets\Intro\*.png">
       <DestinationFolders>$(OutDir)Assets\Intro</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="Assets\Victory\*.png">
+      <DestinationFolders>$(OutDir)Assets\Victory</DestinationFolders>
+    </CopyFileToFolders>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Assets\Victory\README.md" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -53,10 +53,15 @@ namespace CppCLRWinFormsProject {
             introSceneImages[0] = LoadAsset(L"Assets\\Intro\\intro_wake.png");
             introSceneImages[1] = LoadAsset(L"Assets\\Intro\\intro_items.png");
             introSceneImages[2] = LoadAsset(L"Assets\\Intro\\intro_door.png");
+            victorySceneImages = gcnew array<Bitmap^>(3);
+            victorySceneImages[0] = LoadAsset(L"Assets\\Victory\\panel_1.png");
+            victorySceneImages[1] = LoadAsset(L"Assets\\Victory\\panel_2.png");
+            victorySceneImages[2] = LoadAsset(L"Assets\\Victory\\panel_3.png");
             InitializeGame();
             BuildInterface();
             BuildHomeScreen();
             BuildIntroScreen();
+            BuildVictoryScreen();
             UpdateInterface();
         }
 
@@ -69,6 +74,9 @@ namespace CppCLRWinFormsProject {
             if (introSceneImages != nullptr)
                 for (int i = 0; i < introSceneImages->Length; ++i)
                     if (introSceneImages[i] != nullptr) delete introSceneImages[i];
+            if (victorySceneImages != nullptr)
+                for (int i = 0; i < victorySceneImages->Length; ++i)
+                    if (victorySceneImages[i] != nullptr) delete victorySceneImages[i];
             if (cardImages != nullptr)
                 for (int i = 0; i < cardImages->Length; ++i)
                     if (cardImages[i] != nullptr) delete cardImages[i];
@@ -116,6 +124,9 @@ namespace CppCLRWinFormsProject {
         int cpuBonusDamage;
         bool gameOver;
         bool roundAwaitingContinue;
+        bool bossVictoryAwaitingAdvance;
+        bool victoryAnimationActive;
+        int victoryRevealedPanels;
         bool purpleImpPreparationPending;
         bool playerUsedItemThisRound;
         bool crystalBallActive;
@@ -179,6 +190,8 @@ namespace CppCLRWinFormsProject {
         int introRevealedPanels;
         bool introFinished;
         array<Bitmap^>^ introSceneImages;
+        BufferedPanel^ victoryPanel;
+        array<Bitmap^>^ victorySceneImages;
         Panel^ settingsPanel;
         Panel^ resultPanel;
         Label^ resultTitleLabel;
@@ -472,6 +485,16 @@ void OnIntroPanelClick(Object^ sender, MouseEventArgs^ e);
 void OnIntroSkip(Object^ sender, EventArgs^ e);
 
 void FinishIntro();
+
+void BuildVictoryScreen();
+
+void OnVictoryPaint(Object^ sender, PaintEventArgs^ e);
+
+void OnVictoryPanelClick(Object^ sender, MouseEventArgs^ e);
+
+void StartVictoryAnimation();
+
+void FinishVictoryAnimation();
 
 void BuildDifficultyScreen();
 

@@ -324,5 +324,8 @@
     <CopyFileToFolders Include="Assets\Intro\*.png">
       <Filter>Resource Files</Filter>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="Assets\Victory\*.png">
+      <Filter>Resource Files</Filter>
+    </CopyFileToFolders>
   </ItemGroup>
 </Project>
