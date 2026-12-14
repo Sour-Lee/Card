@@ -1691,11 +1691,14 @@ void Form1::ResetBoardDisplay() {
 
 void Form1::BuildIntroScreen() {
             introElapsedMs = 0;
+            introRevealedPanels = 0;
             introFinished = false;
             introPanel = gcnew BufferedPanel();
             introPanel->Dock = DockStyle::Fill;
             introPanel->BackColor = Color::Black;
             introPanel->Paint += gcnew PaintEventHandler(this, &Form1::OnIntroPaint);
+            introPanel->MouseClick += gcnew MouseEventHandler(this, &Form1::OnIntroPanelClick);
+
             introSkipButton = MakeButton(
                 CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW ? L"跳過" : L"SKIP",
                 this->ClientSize.Width - 112, 16, 94, 38, Color::FromArgb(18, 18, 22), Color::White);
@@ -1706,91 +1709,118 @@ void Form1::BuildIntroScreen() {
             introSkipButton->FlatAppearance->BorderSize = 1;
             introSkipButton->Click += gcnew EventHandler(this, &Form1::OnIntroSkip);
             introPanel->Controls->Add(introSkipButton);
+
             homePanel->Visible = false;
             settingsPanel->Visible = false;
             this->Controls->Add(introPanel);
             introPanel->BringToFront();
-            introTimer = gcnew Timer();
-            introTimer->Interval = 40;
-            introTimer->Tick += gcnew EventHandler(this, &Form1::OnIntroTick);
-            introTimer->Start();
         }
 
 void Form1::OnIntroPaint(Object^ sender, PaintEventArgs^ e) {
             Graphics^ g = e->Graphics;
-            g->SmoothingMode = Drawing2D::SmoothingMode::None;
+            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
             int w = introPanel->ClientSize.Width;
             int h = introPanel->ClientSize.Height;
             g->Clear(Color::Black);
-            const int sceneDuration = 4200;
-            int phase = Math::Min(2, introElapsedMs / sceneDuration);
-            int phaseElapsed = introElapsedMs - phase * sceneDuration;
-            Bitmap^ scene = (introSceneImages != nullptr && phase < introSceneImages->Length)
-                ? introSceneImages[phase] : nullptr;
-            int imageHeight = (int)(h * 0.64f);
-            if (scene != nullptr)
-                g->DrawImage(scene, Rectangle(0, 0, w, imageHeight));
-            else if (phase == 0 && wizardBigImage != nullptr)
-                g->DrawImage(wizardBigImage, Rectangle((w - 260) / 2, 70, 260, 260));
+            if (w < 100 || h < 100) return;
 
-            SolidBrush^ black = gcnew SolidBrush(Color::Black);
-            g->FillRectangle(black, 0, imageHeight, w, h - imageHeight);
-            delete black;
-            int boxX = (int)(w * 0.055f);
-            int boxY = imageHeight + (int)((h - imageHeight) * 0.12f);
-            int boxW = w - boxX * 2;
-            int boxH = h - boxY - (int)(h * 0.055f);
-            Rectangle dialogRect(boxX, boxY, boxW, boxH);
-            SolidBrush^ dialogFill = gcnew SolidBrush(Color::Black);
-            Pen^ dialogBorder = gcnew Pen(Color::White, 3.0f);
-            g->FillRectangle(dialogFill, dialogRect);
-            g->DrawRectangle(dialogBorder, dialogRect);
+            // Comic layout: two small panels above one wide panel.
+            int margin = Math::Max(6, Math::Min(w, h) / 100);
+            int gap = Math::Max(6, margin);
+            int topW = (w - margin * 2 - gap) / 2;
+            int topH = (h - margin * 2 - gap) / 2;
+            int bottomY = margin + topH + gap;
+            int bottomH = h - bottomY - margin;
+            array<Rectangle>^ panelRects = gcnew array<Rectangle>(3);
+            panelRects[0] = Rectangle(margin, margin, topW, topH);
+            panelRects[1] = Rectangle(margin + topW + gap, margin, topW, topH);
+            panelRects[2] = Rectangle(margin, bottomY, w - margin * 2, bottomH);
 
             bool zh = CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW;
-            String^ speaker = zh ? L"巫師" : L"WIZARD";
-            String^ story;
+            array<String^>^ captions = gcnew array<String^>(3);
             if (zh) {
-                if (phase == 0) story = L"……頭好痛。\n我似乎在某個地牢裡醒來了。";
-                else if (phase == 1) story = L"我的道具袋和卡組都在。\n至少，準備工作沒有白費。";
-                else story = L"委託是清除這座迷宮裡的惡魔。\n……看來牠們已經知道我來了。";
+                captions[0] = L"……頭好痛。這裡是什麼地方？";
+                captions[1] = L"道具袋和卡組都還在。";
+                captions[2] = L"委託內容：清除這座迷宮裡的惡魔。";
             }
             else {
-                if (phase == 0) story = L"...My head hurts.\nI seem to have awakened in a dungeon.";
-                else if (phase == 1) story = L"My item pouch and deck are here.\nAt least I still have what I need.";
-                else story = L"My contract is to purge this labyrinth.\n...It seems they already know I'm here.";
+                captions[0] = L"...My head hurts. Where am I?";
+                captions[1] = L"My pouch and deck are still here.";
+                captions[2] = L"My contract: purge the demons in this labyrinth.";
             }
-            Drawing::Font^ speakerFont = gcnew Drawing::Font(L"Consolas", 12.0f, FontStyle::Bold);
-            Drawing::Font^ storyFont = gcnew Drawing::Font(
-                zh ? L"Microsoft JhengHei" : L"Consolas", 17.0f, FontStyle::Regular);
+
+            Drawing::Font^ captionFont = gcnew Drawing::Font(
+                zh ? L"Microsoft JhengHei" : L"Consolas",
+                Math::Max(11.0f, (float)h * 0.021f), FontStyle::Bold);
             SolidBrush^ white = gcnew SolidBrush(Color::White);
-            SolidBrush^ dim = gcnew SolidBrush(Color::FromArgb(170, 170, 170));
-            g->DrawString(speaker, speakerFont, dim,
-                RectangleF((float)boxX + 24, (float)boxY + 13, (float)boxW - 48, 24));
-            int visibleChars = Math::Min(story->Length, phaseElapsed / 34);
-            String^ shown = story->Substring(0, visibleChars);
-            g->DrawString(shown, storyFont, white,
-                RectangleF((float)boxX + 26, (float)boxY + 48, (float)boxW - 52, (float)boxH - 58));
-            if (visibleChars >= story->Length && ((introElapsedMs / 350) % 2 == 0)) {
-                array<Point>^ tip = gcnew array<Point>(3);
-                tip[0] = Point(boxX + boxW - 34, boxY + boxH - 27);
-                tip[1] = Point(boxX + boxW - 18, boxY + boxH - 27);
-                tip[2] = Point(boxX + boxW - 26, boxY + boxH - 15);
-                SolidBrush^ prompt = gcnew SolidBrush(Color::White);
-                g->FillPolygon(prompt, tip);
-                delete prompt;
+            SolidBrush^ captionShade = gcnew SolidBrush(Color::FromArgb(190, 0, 0, 0));
+            Pen^ brightBorder = gcnew Pen(Color::FromArgb(235, 235, 235), 3.0f);
+            Pen^ darkBorder = gcnew Pen(Color::FromArgb(65, 65, 72), 3.0f);
+
+            for (int i = 0; i < 3; ++i) {
+                Rectangle r = panelRects[i];
+                Bitmap^ scene = (introSceneImages != nullptr && i < introSceneImages->Length)
+                    ? introSceneImages[i] : nullptr;
+
+                if (i < introRevealedPanels && scene != nullptr) {
+                    g->DrawImage(scene, r);
+                    int captionH = Math::Max(34, r.Height / 7);
+                    Rectangle captionRect(r.X, r.Bottom - captionH, r.Width, captionH);
+                    g->FillRectangle(captionShade, captionRect);
+                    StringFormat^ format = gcnew StringFormat();
+                    format->Alignment = StringAlignment::Center;
+                    format->LineAlignment = StringAlignment::Center;
+                    g->DrawString(captions[i], captionFont, white,
+                        RectangleF((float)captionRect.X + 8, (float)captionRect.Y + 2,
+                            (float)captionRect.Width - 16, (float)captionRect.Height - 4), format);
+                    delete format;
+                    g->DrawRectangle(brightBorder, r);
+                }
+                else {
+                    g->FillRectangle(Brushes::Black, r);
+                    g->DrawRectangle(darkBorder, r);
+                    // A faint frame keeps the unrevealed comic cells visible without exposing them.
+                    if (i == introRevealedPanels) {
+                        String^ hint = zh ? L"點擊以揭露" : L"CLICK TO REVEAL";
+                        Drawing::Font^ hintFont = gcnew Drawing::Font(L"Consolas", 11.0f, FontStyle::Regular);
+                        SizeF size = g->MeasureString(hint, hintFont);
+                        g->DrawString(hint, hintFont, Brushes::DimGray,
+                            (float)r.X + (r.Width - size.Width) / 2.0f,
+                            (float)r.Y + (r.Height - size.Height) / 2.0f);
+                        delete hintFont;
+                    }
+                }
             }
-            delete dim;
+
+            if (introRevealedPanels >= 3) {
+                String^ prompt = zh ? L"點擊任意處進入遊戲" : L"CLICK ANYWHERE TO BEGIN";
+                Drawing::Font^ promptFont = gcnew Drawing::Font(L"Consolas", 10.0f, FontStyle::Bold);
+                SizeF size = g->MeasureString(prompt, promptFont);
+                g->DrawString(prompt, promptFont, Brushes::White,
+                    (float)w - size.Width - (float)margin - 8.0f,
+                    (float)h - size.Height - 4.0f);
+                delete promptFont;
+            }
+
+            delete darkBorder;
+            delete brightBorder;
+            delete captionShade;
             delete white;
-            delete storyFont;
-            delete speakerFont;
-            delete dialogBorder;
-            delete dialogFill;
+            delete captionFont;
         }
 
 void Form1::OnIntroTick(Object^ sender, EventArgs^ e) {
-            introElapsedMs += introTimer->Interval;
-            if (introPanel != nullptr) introPanel->Invalidate();
-            if (introElapsedMs >= 12600) FinishIntro();
+            // Kept as a no-op for compatibility with older designer-generated references.
+        }
+
+void Form1::OnIntroPanelClick(Object^ sender, MouseEventArgs^ e) {
+            if (introFinished) return;
+            if (introRevealedPanels < 3) {
+                ++introRevealedPanels;
+                if (introPanel != nullptr) introPanel->Invalidate();
+                return;
+            }
+            FinishIntro();
         }
 
 void Form1::OnIntroSkip(Object^ sender, EventArgs^ e) {
