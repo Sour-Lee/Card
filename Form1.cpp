@@ -213,6 +213,15 @@ void Form1::BuildMapScreen() {
             mapViewport->Controls->Add(mapCanvas);
             mapPanel->Controls->Add(mapViewport);
             mapPanel->Controls->Add(mapHeaderPanel);
+            // 固定圖例：放在 mapPanel（不是 mapViewport）底下，所以不會跟著捲動
+            legendPanel = gcnew BufferedPanel();
+            legendPanel->Size = Drawing::Size(140, 12 + 6 * 36);
+            legendPanel->Location = Point(12, 72);          // 標題列(60)下方
+            legendPanel->Anchor = AnchorStyles::Top | AnchorStyles::Left;
+            legendPanel->BackColor = Color::FromArgb(222, 198, 158);
+            legendPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawLegend);
+            mapPanel->Controls->Add(legendPanel);
+            legendPanel->BringToFront();
             mapPanel->Visible = false;
             this->Controls->Add(mapPanel);
         }
@@ -312,6 +321,7 @@ void Form1::DrawNodeIcon(Graphics^ g, CardDuel::MapNodeType t, float cx, float c
 void Form1::RefreshMap() {
             mapHpLabel->Text = L"\u2665 " + String::Format(Tr(L"map.hp"), runHp, MaxHp);
             mapCanvas->Invalidate();
+            if (legendPanel != nullptr) legendPanel->Invalidate();
         }
 
 void Form1::ScrollMapToCurrent() {
@@ -476,27 +486,45 @@ void Form1::DrawMap(Object^ sender, PaintEventArgs^ e) {
                 }
             }
 
-            // Legend (bottom-left, visible when the map opens at floor 1)
+
+            delete dimPen; delete trailPen; delete nextPen;
+            delete smallFont; delete inkBrush;
+        }
+
+void Form1::DrawLegend(Object^ sender, PaintEventArgs^ e) {
+            Control^ c = safe_cast<Control^>(sender);
+            Graphics^ g = e->Graphics;
+            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+            Color ink = Color::FromArgb(62, 42, 30);
+
+            // 外框
+            Pen^ frame = gcnew Pen(ink, 3.0f);
+            g->DrawRectangle(frame, 1, 1, c->Width - 3, c->Height - 3);
+            delete frame;
+            Pen^ inner = gcnew Pen(Color::FromArgb(120, 92, 66, 42), 1.0f);
+            g->DrawRectangle(inner, 5, 5, c->Width - 11, c->Height - 11);
+            delete inner;
+
             array<CardDuel::MapNodeType>^ legend = gcnew array<CardDuel::MapNodeType>{
                 CardDuel::MapNodeType::Battle, CardDuel::MapNodeType::Elite,
                     CardDuel::MapNodeType::Rest, CardDuel::MapNodeType::Event,
                     CardDuel::MapNodeType::Remains, CardDuel::MapNodeType::Boss };
-            int lx = 60;
-            int ly0 = FloorY(0) - 150;
+
+            Drawing::Font^ f = gcnew Drawing::Font(L"Segoe UI", 9.5f, FontStyle::Bold);
+            SolidBrush^ inkBrush = gcnew SolidBrush(ink);
+            Color lf = Color::FromArgb(238, 214, 172);
+            int lx = 28;
             for (int i = 0; i < legend->Length; ++i) {
-                int cy = ly0 + i * 36;
-                Color lf = Color::FromArgb(238, 214, 172);
+                int cy = 28 + i * 36;
                 SolidBrush^ fb = gcnew SolidBrush(lf);
                 Pen^ bp = gcnew Pen(ink, 2.5f);
                 g->FillEllipse(fb, lx - 15, cy - 15, 30, 30);
                 g->DrawEllipse(bp, lx - 15, cy - 15, 30, 30);
                 delete fb; delete bp;
                 DrawNodeIcon(g, legend[i], (float)lx, (float)cy, 10.0f, NodeInk(legend[i]), lf);
-                g->DrawString(Tr(NodeKey(legend[i])), smallFont, inkBrush, (float)(lx + 26), (float)(cy - 9));
+                g->DrawString(Tr(NodeKey(legend[i])), f, inkBrush, (float)(lx + 24), (float)(cy - 9));
             }
-
-            delete dimPen; delete trailPen; delete nextPen;
-            delete smallFont; delete inkBrush;
+            delete f; delete inkBrush;
         }
 
 int Form1::RestHealAmount() { return (MaxHp * RestHealPercent + 50) / 100; }

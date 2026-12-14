@@ -180,6 +180,7 @@ namespace CppCLRWinFormsProject {
         Panel^ mapPanel;
         Panel^ mapHeaderPanel;
         Panel^ mapViewport;
+        BufferedPanel^ legendPanel;
         BufferedPanel^ mapCanvas;
         Label^ mapHpLabel;
         Label^ mapAvatarLabel;
@@ -290,6 +291,8 @@ void OnMapMouseClick(Object^ sender, MouseEventArgs^ e);
 void EnterNode(CardDuel::MapNode^ node);
 
 void DrawMap(Object^ sender, PaintEventArgs^ e);
+
+void DrawLegend(Object^ sender, PaintEventArgs^ e);
 
 int RestHealAmount();
 int DeckSize();
