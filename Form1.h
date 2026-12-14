@@ -52,12 +52,14 @@ namespace CppCLRWinFormsProject {
             InitializeGame();
             BuildInterface();
             BuildHomeScreen();
+            BuildIntroScreen();
             UpdateInterface();
         }
 
     protected:
         ~Form1()
         {
+            if (introTimer != nullptr) { introTimer->Stop(); delete introTimer; }
             if (components) delete components;
             // Cached images are shared by many controls; release them once here.
             if (cardImages != nullptr)
@@ -163,6 +165,11 @@ namespace CppCLRWinFormsProject {
 
         Color bg; Color panel; Color panel2; Color gold; Color muted;
         Panel^ homePanel;
+        Panel^ introPanel;
+        Button^ introSkipButton;
+        Timer^ introTimer;
+        int introElapsedMs;
+        bool introFinished;
         Panel^ settingsPanel;
         Panel^ resultPanel;
         Label^ resultTitleLabel;
@@ -444,6 +451,16 @@ void ResetBoardDisplay();
 
 
 void BuildHomeScreen();
+
+void BuildIntroScreen();
+
+void OnIntroPaint(Object^ sender, PaintEventArgs^ e);
+
+void OnIntroTick(Object^ sender, EventArgs^ e);
+
+void OnIntroSkip(Object^ sender, EventArgs^ e);
+
+void FinishIntro();
 
 void BuildDifficultyScreen();
 
