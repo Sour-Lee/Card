@@ -176,6 +176,7 @@ namespace CppCLRWinFormsProject {
         Button^ introSkipButton;
         Timer^ introTimer;
         int introElapsedMs;
+        int introRevealedPanels;
         bool introFinished;
         array<Bitmap^>^ introSceneImages;
         Panel^ settingsPanel;
@@ -465,6 +466,8 @@ void BuildIntroScreen();
 void OnIntroPaint(Object^ sender, PaintEventArgs^ e);
 
 void OnIntroTick(Object^ sender, EventArgs^ e);
+
+void OnIntroPanelClick(Object^ sender, MouseEventArgs^ e);
 
 void OnIntroSkip(Object^ sender, EventArgs^ e);
 
