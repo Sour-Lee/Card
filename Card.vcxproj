@@ -142,13 +142,19 @@
     <ClInclude Include="Form1.h">
       <FileType>CppForm</FileType>
     </ClInclude>
+    <ClInclude Include="GameLogic\BattleRules.h" />
+    <ClInclude Include="GameLogic\BattleState.h" />
     <ClInclude Include="GameLogic\CardRules.h" />
+    <ClInclude Include="GameLogic\EnemyAbilityLogic.h" />
     <ClInclude Include="GameLogic\EventRules.h" />
+    <ClInclude Include="GameLogic\ItemRules.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include="Data\Strings.h" />
     <ClInclude Include="GameLogic\MapGenerator.h" />
+    <ClInclude Include="UI\ComicPanel.h" />
     <ClInclude Include="UI\EventScreen.h" />
+    <ClInclude Include="UI\StsControls.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AssemblyInfo.cpp" />

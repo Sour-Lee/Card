@@ -30,32 +30,31 @@ namespace CardDuel
     {
     public:
         // Single-image enemy (file under Assets\\Enemies\\).
+        // Id is lower-case and doubles as the Strings key stem: "enemy.<id>.name".
         EnemyData(String^ id, String^ displayName, EnemyRole role, String^ imageFile,
             int maxHp, EnemyAbility ability)
         {
             Id = id;
             DisplayName = displayName;
             Role = role;
-            SpriteIndex = -1;
             MaxHp = maxHp;
             ImageFile = imageFile;
             Ability = ability;
         }
 
         property String^ Id;
-        property String^ DisplayName;
+        property String^ DisplayName;   // English fallback; the UI prefers the localized Strings entry
         property EnemyRole Role;
-        property int SpriteIndex;   // -1 when ImageFile is used
-        property String^ ImageFile; // nullptr when the sprite sheet is used
+        property String^ ImageFile;
         property int MaxHp;
         property EnemyAbility Ability;
     };
 
-    // SpriteIndex maps to the 2x2 enemy sprite sheet:
-    // 0 = green slime, 1 = blue slime, 2 = red imp (unused now), 3 = purple imp.
     public ref class EnemyDatabase abstract sealed
     {
     private:
+        static List<EnemyData^>^ cache = nullptr;
+
         static List<EnemyData^>^ CreateAll()
         {
             List<EnemyData^>^ list = gcnew List<EnemyData^>();
@@ -68,19 +67,24 @@ namespace CardDuel
             list->Add(gcnew EnemyData(L"bandit_crossbow", L"Crossbow Bandit", EnemyRole::Elite, L"bandit_crossbow.png", 7, EnemyAbility::CrossbowScissorsBonus));
             list->Add(gcnew EnemyData(L"bandit_dagger", L"Dagger Bandit", EnemyRole::Elite, L"bandit_dagger.png", 5, EnemyAbility::DaggerTieDamage));
             list->Add(gcnew EnemyData(L"large_slime", L"Large Slime", EnemyRole::Elite, L"large_slime.png", 5, EnemyAbility::LargeSlimeSpawn));
-            list->Add(gcnew EnemyData(L"Skeleton_Soldier", L"Skeleton Soldier", EnemyRole::Elite, L"skeleton_soldier.png", 7, EnemyAbility::SkeletonRockWeakness));
+            list->Add(gcnew EnemyData(L"skeleton_soldier", L"Skeleton Soldier", EnemyRole::Elite, L"skeleton_soldier.png", 7, EnemyAbility::SkeletonRockWeakness));
             // ---- Boss Enemies ----
-            list->Add(gcnew EnemyData(L"Colossal_Slime", L"Colossal Slime", EnemyRole::Boss, L"colossal_slime.png", 10, EnemyAbility::ColossalSlimeSpawn));
+            list->Add(gcnew EnemyData(L"colossal_slime", L"Colossal Slime", EnemyRole::Boss, L"colossal_slime.png", 10, EnemyAbility::ColossalSlimeSpawn));
             return list;
         }
 
     public:
-        static List<EnemyData^>^ GetAll() { return CreateAll(); }
+        // The list is built once and shared; callers must treat it (and its entries) as read-only.
+        static List<EnemyData^>^ GetAll()
+        {
+            if (cache == nullptr) cache = CreateAll();
+            return cache;
+        }
 
         static List<EnemyData^>^ GetByRole(EnemyRole role)
         {
             List<EnemyData^>^ result = gcnew List<EnemyData^>();
-            for each (EnemyData ^ enemy in CreateAll())
+            for each (EnemyData ^ enemy in GetAll())
                 if (enemy->Role == role)
                     result->Add(enemy);
             return result;
@@ -88,7 +92,7 @@ namespace CardDuel
 
         static EnemyData^ GetById(String^ id)
         {
-            for each (EnemyData ^ enemy in CreateAll())
+            for each (EnemyData ^ enemy in GetAll())
                 if (String::Equals(enemy->Id, id, StringComparison::OrdinalIgnoreCase))
                     return enemy;
             return nullptr;
@@ -108,6 +112,6 @@ namespace CardDuel
             return elite[rng->Next(elite->Count)];
         }
 
-        static EnemyData^ GetBoss() { return GetById(L"Colossal_Slime"); }
+        static EnemyData^ GetBoss() { return GetById(L"colossal_slime"); }
     };
 }

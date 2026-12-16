@@ -28,6 +28,13 @@ String^ Form1::ItemIconPath(int index) { return L"Assets\\Items\\" + CardDuel::I
 
 int Form1::ItemIdx(ItemType t) { return CardDuel::ItemDatabase::Index(t); }
 
+String^ Form1::EnemyName(CardDuel::EnemyData^ enemy) {
+            if (enemy == nullptr) return Tr(L"ui.cpu");
+            String^ key = L"enemy." + enemy->Id->ToLowerInvariant() + L".name";
+            String^ text = Tr(key);
+            return String::Equals(text, key) ? enemy->DisplayName : text;
+        }
+
 void Form1::RegisterLocalizedKey(Control^ control, String^ key) {
             localizedKeys[control] = key;
             control->Text = Tr(key);
@@ -36,6 +43,13 @@ void Form1::RegisterLocalizedKey(Control^ control, String^ key) {
 void Form1::AddNote(String^ note) {
             if (roundNote == nullptr || roundNote->Length == 0) roundNote = note;
             else roundNote = roundNote + L"  |  " + note;
+        }
+
+void Form1::AddNotes(List<CardDuel::BattleNote^>^ notes) {
+            for each (CardDuel::BattleNote ^ n in notes) {
+                String^ subject = n->SubjectIsPlayer ? Tr(L"ui.player") : EnemyName(currentEnemy);
+                AddNote(String::Format(Tr(n->Key), subject, n->Value));
+            }
         }
 
 void Form1::DrawTopBar(Object^ sender, PaintEventArgs^ e) {
@@ -71,8 +85,8 @@ void Form1::DrawArena(Object^ sender, PaintEventArgs^ e) {
 void Form1::DrawHpBar(Object^ sender, PaintEventArgs^ e) {
             Panel^ bar = safe_cast<Panel^>(sender);
             bool isPlayer = (bar == playerHpBar);
-            int hp = isPlayer ? playerHp : cpuHp;
-            int maxVal = isPlayer ? MaxHp : (cpuMaxHp > 0 ? cpuMaxHp : MaxHp);
+            int hp = isPlayer ? battle->PlayerHp : battle->CpuHp;
+            int maxVal = isPlayer ? MaxHp : (battle->CpuMaxHp > 0 ? battle->CpuMaxHp : MaxHp);
             Color c = isPlayer ? Color::FromArgb(110, 200, 140) : Color::FromArgb(222, 84, 96);
             int w = bar->Width, h = bar->Height;
             Graphics^ g = e->Graphics;
@@ -105,17 +119,19 @@ void Form1::DrawHpBar(Object^ sender, PaintEventArgs^ e) {
             delete trim;
             delete path;
 
-            Drawing::Font^ f = gcnew Drawing::Font(L"Segoe UI", 9.5f, FontStyle::Bold);
+            // The font is created once and reused (this runs on every repaint).
+            if (hpBarFont == nullptr)
+                hpBarFont = gcnew Drawing::Font(L"Segoe UI", 9.5f, FontStyle::Bold);
             StringFormat^ sf = gcnew StringFormat();
             sf->Alignment = StringAlignment::Center;
             sf->LineAlignment = StringAlignment::Center;
             String^ text = String::Format(L"{0} / {1}", hp, maxVal);
             RectangleF tr(0.0f, 0.0f, (float)w, (float)h);
             SolidBrush^ sh = gcnew SolidBrush(Color::FromArgb(200, 0, 0, 0));
-            g->DrawString(text, f, sh, RectangleF(1.0f, 1.0f, (float)w, (float)h), sf);
+            g->DrawString(text, hpBarFont, sh, RectangleF(1.0f, 1.0f, (float)w, (float)h), sf);
             SolidBrush^ wb = gcnew SolidBrush(Color::White);
-            g->DrawString(text, f, wb, tr, sf);
-            delete sh; delete wb; delete sf; delete f;
+            g->DrawString(text, hpBarFont, wb, tr, sf);
+            delete sh; delete wb; delete sf;
         }
 
 int Form1::FloorY(int floor) { return 1160 - floor * 110; }
@@ -426,8 +442,6 @@ void Form1::DrawMap(Object^ sender, PaintEventArgs^ e) {
             Pen^ trailPen = gcnew Pen(Color::FromArgb(235, 70, 45, 28), 5.0f);
             Pen^ nextPen = gcnew Pen(Color::FromArgb(255, 196, 92, 30), 5.0f);
             nextPen->DashStyle = Drawing2D::DashStyle::Dash;
-            Drawing::Font^ smallFont = gcnew Drawing::Font(L"Segoe UI", 9.5f, FontStyle::Bold);
-            SolidBrush^ inkBrush = gcnew SolidBrush(Color::FromArgb(62, 42, 30));
             Color ink = Color::FromArgb(62, 42, 30);
 
             // Paths: walked = solid ink, reachable = orange dashes, others = dotted.
@@ -488,7 +502,6 @@ void Form1::DrawMap(Object^ sender, PaintEventArgs^ e) {
 
 
             delete dimPen; delete trailPen; delete nextPen;
-            delete smallFont; delete inkBrush;
         }
 
 void Form1::DrawLegend(Object^ sender, PaintEventArgs^ e) {
@@ -559,8 +572,7 @@ void Form1::StartRun() {
             hoverNode = nullptr;
             bossVictoryAwaitingAdvance = false;
             victoryAnimationActive = false;
-            victoryRevealedPanels = 0;
-            if (victoryPanel != nullptr) victoryPanel->Visible = false;
+            if (victoryPanel != nullptr) { victoryPanel->Active = false; victoryPanel->Visible = false; }
             gameMap = CardDuel::GameMap::Generate(rng);
             mapStatusLabel->Text = L"";
             currentEnemy = nullptr;
@@ -599,7 +611,6 @@ void Form1::StartBattle(CardDuel::MapNode^ node) {
             else
                 currentEnemy = CardDuel::EnemyDatabase::GetRandomNormal(rng);
             enemyAbilityLogic->BeginBattle(currentEnemy);
-            enemySpriteIndex = currentEnemy->SpriteIndex;
             if (cpuEnemyDisplay != nullptr) {
                 Bitmap^ img = GetEnemyImage(currentEnemy);
                 if (img != nullptr) cpuEnemyDisplay->Image = img;
@@ -612,16 +623,8 @@ void Form1::InitializeGame() {
             MaxHp = CardDuel::GameConfig::MaxHp;
             runHp = MaxHp;
             runDifficulty = 0;
-            playerHand = gcnew List<CardType>();
-            cpuHand = gcnew List<CardType>();
-            discardPile = gcnew List<CardType>();
+            battle = gcnew CardDuel::BattleState();
             playerItemCounts = gcnew array<int>(CardDuel::ItemDatabase::Count);
-            playerHistory = gcnew array<int>(3);
-            usedDeckCounts = gcnew array<int>(3);
-            playerInitialCounts = gcnew array<int>(3);
-            cpuInitialCounts = gcnew array<int>(3);
-            deckTotals = gcnew array<int>(3);
-            usedCardHistory = gcnew List<array<int>^>();
             roundNote = L"";
             enemyAbilityLogic = gcnew CardDuel::EnemyAbilityLogic();
             runDeckCounts = gcnew array<int>(3);
@@ -631,62 +634,36 @@ void Form1::InitializeGame() {
         }
 
 void Form1::StartNewGame() {
-            playerHp = runHp;
-            cpuMaxHp = (currentEnemy != nullptr) ? currentEnemy->MaxHp : MaxHp;
-            cpuHp = cpuMaxHp;
-            roundNumber = 1;
+            // Shared deck for this run (may have been trimmed at campfires); dealing lives in GameLogic.
+            int cpuMaxHp = (currentEnemy != nullptr) ? currentEnemy->MaxHp : MaxHp;
+            CardDuel::BattleRules::StartBattle(battle, runDeckCounts, runHp, MaxHp, cpuMaxHp, rng);
+
             selectedCardIndex = -1;
-            playerShield = cpuShield = 0;
-            playerBonusDamage = cpuBonusDamage = 0;
             gameOver = false;
             bossVictoryAwaitingAdvance = false;
             victoryAnimationActive = false;
-            victoryRevealedPanels = 0;
-            if (victoryPanel != nullptr) victoryPanel->Visible = false;
+            purpleImpPreparationPending = false;
+            if (victoryPanel != nullptr) { victoryPanel->Active = false; victoryPanel->Visible = false; }
             if (resultPanel != nullptr) resultPanel->Visible = false;
             if (itemBoxPanel != nullptr) itemBoxPanel->Visible = false;
             roundAwaitingContinue = false;
-            playerUsedItemThisRound = false;
-            crystalBallActive = false;
             roundNote = L"";
-            Array::Clear(playerHistory, 0, playerHistory->Length);
-            Array::Clear(usedDeckCounts, 0, usedDeckCounts->Length);
-            Array::Clear(playerInitialCounts, 0, playerInitialCounts->Length);
-            Array::Clear(cpuInitialCounts, 0, cpuInitialCounts->Length);
-            usedCardHistory->Clear();
-            playerHand->Clear();
-            cpuHand->Clear();
-            discardPile->Clear();
-
-            // Shared deck for this run (may have been trimmed at campfires).
-            List<CardType>^ deck = gcnew List<CardType>();
-            for (int t = 0; t < 3; ++t)
-                for (int i = 0; i < runDeckCounts[t]; ++i)
-                    deck->Add(static_cast<CardType>(t));
-            Shuffle(deck);
-            // 奇數張時隨機決定誰多一張（和 RedealIfNeeded 一致）
-            int playerCount = deck->Count / 2 + ((deck->Count % 2 == 1 && rng->Next(2) == 0) ? 1 : 0);
-            for (int i = 0; i < deck->Count; ++i)
-                (i < playerCount ? playerHand : cpuHand)->Add(deck[i]);
-
-            for each (CardType card in playerHand)
-                ++playerInitialCounts[static_cast<int>(card)];
-            for each (CardType card in cpuHand)
-                ++cpuInitialCounts[static_cast<int>(card)];
-            for (int i = 0; i < 3; ++i)
-                deckTotals[i] = playerInitialCounts[i] + cpuInitialCounts[i];
         }
 
-void Form1::Shuffle(List<CardType>^ cards) {
-            for (int i = cards->Count - 1; i > 0; --i) {
-                int j = rng->Next(i + 1);
-                CardType temp = cards[i];
-                cards[i] = cards[j];
-                cards[j] = temp;
-            }
+void Form1::FitToWorkingArea() {
+            // The layout is built for LayoutWidth x LayoutHeight. On smaller screens (e.g. 1366x768
+            // laptops) shrink the window to the working area and let the form scroll instead.
+            Drawing::Rectangle area = Screen::PrimaryScreen->WorkingArea;
+            Drawing::Size full = this->Size;
+            int w = Math::Min(full.Width, area.Width);
+            int h = Math::Min(full.Height, area.Height);
+            if (w == full.Width && h == full.Height) return;
+            this->AutoScroll = true;
+            this->AutoScrollMinSize = Drawing::Size(LayoutWidth, LayoutHeight);
+            this->MinimumSize = Drawing::Size(0, 0);
+            this->Size = Drawing::Size(w, h);
+            this->MinimumSize = this->Size;
         }
-
-int Form1::CompareCards(CardType a, CardType b) { return CardDuel::CardRules::Compare(a, b); }
 
 void Form1::BuildEventScreen() {
             eventCtx = gcnew CardDuel::EventContext();
@@ -843,25 +820,6 @@ void Form1::LoadCardImages() {
             usedCardImages[2] = LoadScaledAsset(L"Assets\\Cards\\card_scissors.png", 60, 84);
         }
 
-void Form1::LoadEnemyImages() {
-            enemyImages = gcnew array<Bitmap^>(4);
-            Bitmap^ sheet = LoadAsset(L"Assets\\Enemies\\enemy_idle_sheet.png");
-            if (sheet == nullptr) return;
-
-            // 2x2 sprite sheet: green slime, blue slime, red imp, purple imp. Drawn large.
-            for (int i = 0; i < enemyImages->Length; ++i) {
-                Bitmap^ sprite = gcnew Bitmap(176, 176);
-                Graphics^ g = Graphics::FromImage(sprite);
-                g->InterpolationMode = Drawing2D::InterpolationMode::NearestNeighbor;
-                g->PixelOffsetMode = Drawing2D::PixelOffsetMode::Half;
-                Rectangle sourceRect((i % 2) * 64, (i / 2) * 64, 64, 64);
-                g->DrawImage(sheet, Rectangle(0, 0, 176, 176), sourceRect, GraphicsUnit::Pixel);
-                delete g;
-                enemyImages[i] = sprite;
-            }
-            delete sheet;
-        }
-
 Bitmap^ Form1::LoadEnemyFileImage(String^ fileName) {
             Bitmap^ source = LoadAsset(L"Assets\\Enemies\\" + fileName);
             if (source == nullptr) return nullptr;
@@ -881,8 +839,6 @@ Bitmap^ Form1::LoadEnemyFileImage(String^ fileName) {
         }
 
 Bitmap^ Form1::GetEnemyImage(CardDuel::EnemyData^ enemy) {
-            if (enemy->ImageFile == nullptr)
-                return (enemyImages != nullptr && enemy->SpriteIndex >= 0) ? enemyImages[enemy->SpriteIndex] : nullptr;
             Bitmap^ img;
             if (!enemyFileImages->TryGetValue(enemy->ImageFile, img)) {
                 img = LoadEnemyFileImage(enemy->ImageFile);
@@ -916,9 +872,9 @@ void Form1::ClearCardImage(Label^ display) {
         }
 
 int Form1::CpuFanCount() {
-            int n = (cpuHand == nullptr) ? 0 : cpuHand->Count;
+            int n = (battle->CpuHand == nullptr) ? 0 : battle->CpuHand->Count;
             bool cpuCardPending = !gameOver && !roundAwaitingContinue &&
-                selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count;
+                selectedCardIndex >= 0 && selectedCardIndex < battle->PlayerHand->Count;
             if (cpuCardPending && n > 0) --n;
             return n;
         }
@@ -979,6 +935,7 @@ void Form1::ApplyLanguage() {
             if (mapPanel != nullptr && gameMap != nullptr) RefreshMap();
             if (deckButton != nullptr) itemToolTip->SetToolTip(deckButton, Tr(L"ui.deck"));
             if (mapDeckButton != nullptr) itemToolTip->SetToolTip(mapDeckButton, Tr(L"ui.deck"));
+            RefreshComicTexts();
             UpdateInterface();
         }
 
@@ -987,6 +944,27 @@ void Form1::OnLanguageChanged(Object^ sender, EventArgs^ e) {
             CardDuel::Strings::SetLanguage(
                 settingsLanguageBox->SelectedIndex == 1 ? CardDuel::Language::ZhTW : CardDuel::Language::En);
             ApplyLanguage();
+        }
+
+void Form1::RefreshComicTexts() {
+            String^ fontName = CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW
+                ? L"Microsoft JhengHei" : L"Consolas";
+            if (introPanel != nullptr) {
+                introPanel->Captions = gcnew array<String^>{
+                    Tr(L"intro.panel1"), Tr(L"intro.panel2"), Tr(L"intro.panel3") };
+                introPanel->RevealHint = Tr(L"map.victory.reveal");
+                introPanel->ContinuePrompt = Tr(L"intro.begin");
+                introPanel->CaptionFontName = fontName;
+                introPanel->Invalidate();
+            }
+            if (victoryPanel != nullptr) {
+                victoryPanel->Captions = gcnew array<String^>{
+                    Tr(L"map.victory.panel1"), Tr(L"map.victory.panel2"), Tr(L"map.victory.panel3") };
+                victoryPanel->RevealHint = Tr(L"map.victory.reveal");
+                victoryPanel->ContinuePrompt = Tr(L"map.victory.continue");
+                victoryPanel->CaptionFontName = fontName;
+                victoryPanel->Invalidate();
+            }
         }
 
 CardDuel::StsPanel^ Form1::MakeModal(int w, int h) {
@@ -1196,7 +1174,7 @@ void Form1::BuildInterface() {
             this->SuspendLayout();
             this->Text = Tr(L"ui.title");
             this->StartPosition = FormStartPosition::CenterScreen;
-            this->ClientSize = Drawing::Size(1120, 735);
+            this->ClientSize = Drawing::Size(LayoutWidth, LayoutHeight);
             this->MinimumSize = this->Size;
             this->BackColor = bg;
             this->ForeColor = Color::White;
@@ -1276,8 +1254,6 @@ void Form1::BuildInterface() {
             cpuEnemyDisplay = MakeLabel(L"", 816, 200, 200, 200, 9, Color::White, false);
             cpuEnemyDisplay->ImageAlign = ContentAlignment::MiddleCenter;
             cpuEnemyDisplay->TextAlign = ContentAlignment::MiddleCenter;
-            if (enemyImages != nullptr && enemyImages[0] != nullptr)
-                cpuEnemyDisplay->Image = enemyImages[0];
 
             cpuHpLabel = MakeLabel(L"", 806, 356, 220, 22, 11, Color::FromArgb(241, 115, 126), true);
             cpuHpLabel->TextAlign = ContentAlignment::MiddleCenter;
@@ -1530,10 +1506,10 @@ void Form1::ShowEndGameScreen() {
             if (resultPanel == nullptr) return;
             if (bossVictoryAwaitingAdvance || victoryAnimationActive) return;
 
-            bool won = cpuHp <= 0;
+            bool won = battle->CpuHp <= 0;
             bool bossWin = won && currentNode != nullptr && currentNode->Type == CardDuel::MapNodeType::Boss;
             if (won && !bossWin) {
-                runHp = playerHp;
+                runHp = battle->PlayerHp;
                 resultPanel->Visible = false;
                 ShowRewardScreen();
                 return;
@@ -1676,7 +1652,7 @@ void Form1::OnFormKeyDown(Object^ sender, KeyEventArgs^ e) {
                     && !(rewardPanel != nullptr && rewardPanel->Visible);
                 if (!inBattle) return;
 
-                cpuHp = 0;
+                battle->CpuHp = 0;
                 gameOver = true;
                 bossVictoryAwaitingAdvance = currentNode->Type == CardDuel::MapNodeType::Boss;
                 roundAwaitingContinue = false;
@@ -1703,18 +1679,15 @@ void Form1::ResetBoardDisplay() {
 
 
 void Form1::BuildIntroScreen() {
-            introElapsedMs = 0;
-            introRevealedPanels = 0;
             introFinished = false;
-            introPanel = gcnew BufferedPanel();
+            introPanel = gcnew CardDuel::ComicPanel();
             introPanel->Dock = DockStyle::Fill;
-            introPanel->BackColor = Color::Black;
-            introPanel->Paint += gcnew PaintEventHandler(this, &Form1::OnIntroPaint);
-            introPanel->MouseClick += gcnew MouseEventHandler(this, &Form1::OnIntroPanelClick);
+            introPanel->Images = introSceneImages;
+            introPanel->Finished += gcnew EventHandler(this, &Form1::OnIntroFinished);
 
-            introSkipButton = MakeButton(
-                CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW ? L"跳過" : L"SKIP",
+            introSkipButton = MakeButton(L"",
                 introPanel->ClientSize.Width - 112, 16, 94, 38, Color::FromArgb(18, 18, 22), Color::White);
+            RegisterLocalizedKey(introSkipButton, L"ui.skip");
             introSkipButton->Anchor = AnchorStyles::Top | AnchorStyles::Right;
             introSkipButton->Font = gcnew Drawing::Font(L"Consolas", 10.0f, FontStyle::Bold);
             introSkipButton->FlatStyle = FlatStyle::Flat;
@@ -1729,110 +1702,7 @@ void Form1::BuildIntroScreen() {
             introPanel->BringToFront();
         }
 
-void Form1::OnIntroPaint(Object^ sender, PaintEventArgs^ e) {
-            Graphics^ g = e->Graphics;
-            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
-            int w = introPanel->ClientSize.Width;
-            int h = introPanel->ClientSize.Height;
-            g->Clear(Color::Black);
-            if (w < 100 || h < 100) return;
-
-            // Comic layout: two small panels above one wide panel.
-            int margin = Math::Max(6, Math::Min(w, h) / 100);
-            int gap = Math::Max(6, margin);
-            int topW = (w - margin * 2 - gap) / 2;
-            int topH = (h - margin * 2 - gap) / 2;
-            int bottomY = margin + topH + gap;
-            int bottomH = h - bottomY - margin;
-            array<Rectangle>^ panelRects = gcnew array<Rectangle>(3);
-            panelRects[0] = Rectangle(margin, margin, topW, topH);
-            panelRects[1] = Rectangle(margin + topW + gap, margin, topW, topH);
-            panelRects[2] = Rectangle(margin, bottomY, w - margin * 2, bottomH);
-
-            bool zh = CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW;
-            array<String^>^ captions = gcnew array<String^>(3);
-            if (zh) {
-                captions[0] = L"……頭好痛。這裡是什麼地方？";
-                captions[1] = L"道具袋和卡組都還在。";
-                captions[2] = L"看來得想辦法穿越迷宮了";
-            }
-            else {
-                captions[0] = L"...My head hurts. Where am I?";
-                captions[1] = L"My pouch and deck are still here.";
-                captions[2] = L"Looks like I'll have to find a way through the maze..";
-            }
-
-            Drawing::Font^ captionFont = gcnew Drawing::Font(
-                zh ? L"Microsoft JhengHei" : L"Consolas",
-                Math::Max(11.0f, (float)h * 0.021f), FontStyle::Bold);
-            SolidBrush^ white = gcnew SolidBrush(Color::White);
-            SolidBrush^ captionShade = gcnew SolidBrush(Color::FromArgb(190, 0, 0, 0));
-            Pen^ brightBorder = gcnew Pen(Color::FromArgb(235, 235, 235), 3.0f);
-            Pen^ darkBorder = gcnew Pen(Color::FromArgb(65, 65, 72), 3.0f);
-
-            for (int i = 0; i < 3; ++i) {
-                Rectangle r = panelRects[i];
-                Bitmap^ scene = (introSceneImages != nullptr && i < introSceneImages->Length)
-                    ? introSceneImages[i] : nullptr;
-
-                if (i < introRevealedPanels && scene != nullptr) {
-                    g->DrawImage(scene, r);
-                    int captionH = Math::Max(34, r.Height / 7);
-                    Rectangle captionRect(r.X, r.Bottom - captionH, r.Width, captionH);
-                    g->FillRectangle(captionShade, captionRect);
-                    StringFormat^ format = gcnew StringFormat();
-                    format->Alignment = StringAlignment::Center;
-                    format->LineAlignment = StringAlignment::Center;
-                    g->DrawString(captions[i], captionFont, white,
-                        RectangleF((float)captionRect.X + 8, (float)captionRect.Y + 2,
-                            (float)captionRect.Width - 16, (float)captionRect.Height - 4), format);
-                    delete format;
-                    g->DrawRectangle(brightBorder, r);
-                }
-                else {
-                    g->FillRectangle(Brushes::Black, r);
-                    g->DrawRectangle(darkBorder, r);
-                    // A faint frame keeps the unrevealed comic cells visible without exposing them.
-                    if (i == introRevealedPanels) {
-                        String^ hint = zh ? L"點擊以揭露" : L"CLICK TO REVEAL";
-                        Drawing::Font^ hintFont = gcnew Drawing::Font(L"Consolas", 11.0f, FontStyle::Regular);
-                        SizeF size = g->MeasureString(hint, hintFont);
-                        g->DrawString(hint, hintFont, Brushes::DimGray,
-                            (float)r.X + (r.Width - size.Width) / 2.0f,
-                            (float)r.Y + (r.Height - size.Height) / 2.0f);
-                        delete hintFont;
-                    }
-                }
-            }
-
-            if (introRevealedPanels >= 3) {
-                String^ prompt = zh ? L"點擊任意處進入遊戲" : L"CLICK ANYWHERE TO BEGIN";
-                Drawing::Font^ promptFont = gcnew Drawing::Font(L"Consolas", 10.0f, FontStyle::Bold);
-                SizeF size = g->MeasureString(prompt, promptFont);
-                g->DrawString(prompt, promptFont, Brushes::White,
-                    (float)w - size.Width - (float)margin - 8.0f,
-                    (float)h - size.Height - 4.0f);
-                delete promptFont;
-            }
-
-            delete darkBorder;
-            delete brightBorder;
-            delete captionShade;
-            delete white;
-            delete captionFont;
-        }
-
-void Form1::OnIntroTick(Object^ sender, EventArgs^ e) {
-            // Kept as a no-op for compatibility with older designer-generated references.
-        }
-
-void Form1::OnIntroPanelClick(Object^ sender, MouseEventArgs^ e) {
-            if (introFinished) return;
-            if (introRevealedPanels < 3) {
-                ++introRevealedPanels;
-                if (introPanel != nullptr) introPanel->Invalidate();
-                return;
-            }
+void Form1::OnIntroFinished(Object^ sender, EventArgs^ e) {
             FinishIntro();
         }
 
@@ -1843,7 +1713,6 @@ void Form1::OnIntroSkip(Object^ sender, EventArgs^ e) {
 void Form1::FinishIntro() {
             if (introFinished) return;
             introFinished = true;
-            if (introTimer != nullptr) introTimer->Stop();
             if (introPanel != nullptr) introPanel->Visible = false;
             if (homePanel != nullptr) {
                 homePanel->Visible = true;
@@ -1854,127 +1723,35 @@ void Form1::FinishIntro() {
         }
 
 void Form1::BuildVictoryScreen() {
-            victoryPanel = gcnew BufferedPanel();
+            victoryPanel = gcnew CardDuel::ComicPanel();
             victoryPanel->Dock = DockStyle::Fill;
-            victoryPanel->BackColor = Color::Black;
-            victoryPanel->Paint += gcnew PaintEventHandler(this, &Form1::OnVictoryPaint);
-            victoryPanel->MouseClick += gcnew MouseEventHandler(this, &Form1::OnVictoryPanelClick);
+            victoryPanel->Images = victorySceneImages;
+            victoryPanel->Active = false;
+            victoryPanel->Finished += gcnew EventHandler(this, &Form1::OnVictoryFinished);
             victoryPanel->Visible = false;
             this->Controls->Add(victoryPanel);
+        }
+
+void Form1::OnVictoryFinished(Object^ sender, EventArgs^ e) {
+            if (!victoryAnimationActive) return;
+            FinishVictoryAnimation();
         }
 
 void Form1::StartVictoryAnimation() {
             bossVictoryAwaitingAdvance = false;
             victoryAnimationActive = true;
-            victoryRevealedPanels = 0;
             if (settingsPanel != nullptr) settingsPanel->Visible = false;
             if (resultPanel != nullptr) resultPanel->Visible = false;
+            victoryPanel->Reset();
+            victoryPanel->Active = true;
             victoryPanel->Visible = true;
             victoryPanel->BringToFront();
             victoryPanel->Invalidate();
         }
 
-void Form1::OnVictoryPaint(Object^ sender, PaintEventArgs^ e) {
-            Graphics^ g = e->Graphics;
-            g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
-            int w = victoryPanel->ClientSize.Width;
-            int h = victoryPanel->ClientSize.Height;
-            g->Clear(Color::Black);
-            if (!victoryAnimationActive || w < 100 || h < 100) return;
-
-            int margin = Math::Max(6, Math::Min(w, h) / 100);
-            int gap = Math::Max(6, margin);
-            int topW = (w - margin * 2 - gap) / 2;
-            int topH = (h - margin * 2 - gap) / 2;
-            int bottomY = margin + topH + gap;
-            int bottomH = h - bottomY - margin;
-            array<Rectangle>^ panelRects = gcnew array<Rectangle>(3);
-            panelRects[0] = Rectangle(margin, margin, topW, topH);
-            panelRects[1] = Rectangle(margin + topW + gap, margin, topW, topH);
-            panelRects[2] = Rectangle(margin, bottomY, w - margin * 2, bottomH);
-
-            array<String^>^ captions = gcnew array<String^>{
-                Tr(L"map.victory.panel1"), Tr(L"map.victory.panel2"), Tr(L"map.victory.panel3") };
-            Drawing::Font^ captionFont = gcnew Drawing::Font(
-                CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW ? L"Microsoft JhengHei" : L"Consolas",
-                Math::Max(11.0f, (float)h * 0.021f), FontStyle::Bold);
-            SolidBrush^ white = gcnew SolidBrush(Color::White);
-            SolidBrush^ captionShade = gcnew SolidBrush(Color::FromArgb(190, 0, 0, 0));
-            Pen^ brightBorder = gcnew Pen(Color::FromArgb(235, 235, 235), 3.0f);
-            Pen^ darkBorder = gcnew Pen(Color::FromArgb(65, 65, 72), 3.0f);
-
-            for (int i = 0; i < 3; ++i) {
-                Rectangle r = panelRects[i];
-                Bitmap^ scene = victorySceneImages != nullptr && i < victorySceneImages->Length
-                    ? victorySceneImages[i] : nullptr;
-                if (i < victoryRevealedPanels) {
-                    if (scene != nullptr) {
-                        g->DrawImage(scene, r);
-                        int captionH = Math::Max(34, r.Height / 7);
-                        Rectangle captionRect(r.X, r.Bottom - captionH, r.Width, captionH);
-                        g->FillRectangle(captionShade, captionRect);
-                        StringFormat^ format = gcnew StringFormat();
-                        format->Alignment = StringAlignment::Center;
-                        format->LineAlignment = StringAlignment::Center;
-                        g->DrawString(captions[i], captionFont, white,
-                            RectangleF((float)captionRect.X + 8, (float)captionRect.Y + 2,
-                                (float)captionRect.Width - 16, (float)captionRect.Height - 4), format);
-                        delete format;
-                    }
-                    else {
-                        g->FillRectangle(Brushes::MidnightBlue, r);
-                        String^ missing = String::Format(L"Missing image: Assets\\Victory\\panel_{0}.png", i + 1);
-                        SizeF size = g->MeasureString(missing, captionFont);
-                        g->DrawString(missing, captionFont, Brushes::White,
-                            (float)r.X + (r.Width - size.Width) / 2.0f,
-                            (float)r.Y + (r.Height - size.Height) / 2.0f);
-                    }
-                    g->DrawRectangle(brightBorder, r);
-                }
-                else {
-                    g->FillRectangle(Brushes::Black, r);
-                    g->DrawRectangle(darkBorder, r);
-                    if (i == victoryRevealedPanels) {
-                        String^ hint = Tr(L"map.victory.reveal");
-                        Drawing::Font^ hintFont = gcnew Drawing::Font(L"Consolas", 11.0f, FontStyle::Regular);
-                        SizeF size = g->MeasureString(hint, hintFont);
-                        g->DrawString(hint, hintFont, Brushes::DimGray,
-                            (float)r.X + (r.Width - size.Width) / 2.0f,
-                            (float)r.Y + (r.Height - size.Height) / 2.0f);
-                        delete hintFont;
-                    }
-                }
-            }
-
-            if (victoryRevealedPanels >= 3) {
-                String^ prompt = Tr(L"map.victory.continue");
-                Drawing::Font^ promptFont = gcnew Drawing::Font(L"Consolas", 10.0f, FontStyle::Bold);
-                SizeF size = g->MeasureString(prompt, promptFont);
-                g->DrawString(prompt, promptFont, Brushes::White,
-                    (float)w - size.Width - (float)margin - 8.0f,
-                    (float)h - size.Height - 4.0f);
-                delete promptFont;
-            }
-
-            delete darkBorder;
-            delete brightBorder;
-            delete captionShade;
-            delete white;
-            delete captionFont;
-        }
-
-void Form1::OnVictoryPanelClick(Object^ sender, MouseEventArgs^ e) {
-            if (!victoryAnimationActive) return;
-            if (victoryRevealedPanels < 3) {
-                ++victoryRevealedPanels;
-                victoryPanel->Invalidate();
-                return;
-            }
-            FinishVictoryAnimation();
-        }
-
 void Form1::FinishVictoryAnimation() {
             victoryAnimationActive = false;
+            victoryPanel->Active = false;
             victoryPanel->Invalidate();
             ShowEndGameScreen();
         }
@@ -2145,9 +1922,9 @@ CardDuel::StsButton^ Form1::MakeButton(String^ text, int x, int y, int w, int h,
         }
 
 void Form1::UpdateDeckTracker() {
-            if (usedCardCountLabels == nullptr || discardPile == nullptr) return;
+            if (usedCardCountLabels == nullptr || battle == nullptr) return;
             array<int>^ counts = gcnew array<int>(3);
-            for each (CardType c in discardPile) ++counts[static_cast<int>(c)];
+            for each (CardType c in battle->DiscardPile) ++counts[static_cast<int>(c)];
             for (int i = 0; i < 3; ++i) {
                 usedCardCountLabels[i]->Text = String::Format(L"x{0}", counts[i]);
                 // 沒用過的牌種顯示淡一點
@@ -2159,11 +1936,12 @@ void Form1::UpdateDeckTracker() {
 
 void Form1::RefreshItemButtons() {
             bool onMap = mapPanel != nullptr && mapPanel->Visible;
-            bool canUseItem = !gameOver && !roundAwaitingContinue && !playerUsedItemThisRound && !onMap;
+            bool canUseItem = !gameOver && !roundAwaitingContinue && !battle->PlayerUsedItem && !onMap;
             for (int i = 0; i < itemButtons->Length; ++i) {
                 int count = playerItemCounts[i];
                 bool none = count <= 0;
-                itemButtons[i]->Enabled = canUseItem && !none && !(i == ItemIdx(ItemType::CrystalBall) && cpuHand->Count <= 1);
+                CardDuel::ItemCheck check = CardDuel::ItemRules::Check(CardDuel::ItemDatabase::FromIndex(i), battle);
+                itemButtons[i]->Enabled = canUseItem && !none && check != CardDuel::ItemCheck::Unavailable;
                 itemButtons[i]->Fill = none ? Color::FromArgb(55, 56, 62) : panel2;
                 itemButtons[i]->ForeColor = none ? Color::FromArgb(115, 117, 126) : Color::White;
                 itemButtons[i]->Text = String::Format(L"{0}  x{1}", ItemName(i), count);
@@ -2175,8 +1953,8 @@ void Form1::UpdateInterface() {
             if (playerHpLabel == nullptr) return;
             UpdateDeckTracker();
             playerHpLabel->Text = Tr(L"ui.player");
-            cpuHpLabel->Text = (currentEnemy != nullptr) ? currentEnemy->DisplayName : Tr(L"ui.cpu");
-            roundLabel->Text = String::Format(Tr(L"ui.round"), roundNumber);
+            cpuHpLabel->Text = EnemyName(currentEnemy);
+            roundLabel->Text = String::Format(Tr(L"ui.round"), battle->RoundNumber);
             if (playerHpBar != nullptr) playerHpBar->Invalidate();
             if (cpuHpBar != nullptr) cpuHpBar->Invalidate();
             if (battleInfoLabel != nullptr && currentNode != nullptr) {
@@ -2188,8 +1966,8 @@ void Form1::UpdateInterface() {
             if (cpuHandFanPanel != nullptr) cpuHandFanPanel->Invalidate();
 
             for (int i = 0; i < handButtons->Length; ++i) {
-                if (i < playerHand->Count && !gameOver) {
-                    CardType c = playerHand[i];
+                if (i < battle->PlayerHand->Count && !gameOver) {
+                    CardType c = battle->PlayerHand[i];
                     Bitmap^ img = handCardImages[static_cast<int>(c)];
                     handButtons[i]->Text = img == nullptr ? CardName(c) : L"";
                     handButtons[i]->Image = img;
@@ -2211,11 +1989,9 @@ void Form1::UpdateInterface() {
                 playCardButton->Visible = !gameOver || bossVictoryAwaitingAdvance;
                 playCardButton->Text = bossVictoryAwaitingAdvance ? Tr(L"map.victory.forward") :
                     (roundAwaitingContinue ? Tr(L"ui.continue") :
-                    (purpleImpPreparationPending
-                        ? (CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW ? L"翻開卡牌" : L"Reveal Cards")
-                        : Tr(L"ui.playcard")));
+                    (purpleImpPreparationPending ? Tr(L"ui.reveal.cards") : Tr(L"ui.playcard")));
                 playCardButton->Enabled = bossVictoryAwaitingAdvance || (!gameOver &&
-                    (roundAwaitingContinue || (selectedCardIndex >= 0 && selectedCardIndex < playerHand->Count)));
+                    (roundAwaitingContinue || (selectedCardIndex >= 0 && selectedCardIndex < battle->PlayerHand->Count)));
             }
 
             itemBoxButton->Enabled = !gameOver;
@@ -2236,7 +2012,7 @@ void Form1::OnHandCardClick(Object^ sender, EventArgs^ e) {
             if (gameOver || roundAwaitingContinue) return;
             Button^ button = safe_cast<Button^>(sender);
             int index = safe_cast<int>(button->Tag);
-            if (index < 0 || index >= playerHand->Count) return;
+            if (index < 0 || index >= battle->PlayerHand->Count) return;
             selectedCardIndex = index;
             ShowCardBackImage(playerCardDisplay);
             ShowCardBackImage(cpuCardDisplay);
@@ -2267,15 +2043,13 @@ void Form1::OnPlayCardClick(Object^ sender, EventArgs^ e) {
                 return;
             }
 
-            if (selectedCardIndex < 0 || selectedCardIndex >= playerHand->Count) return;
+            if (selectedCardIndex < 0 || selectedCardIndex >= battle->PlayerHand->Count) return;
 
             // Purple Imp announces its spell before either card is revealed.
             // The player gets another action to prepare or change the selected card.
-            if (!purpleImpPreparationPending && enemyAbilityLogic->ShouldSwapCards(roundNumber)) {
+            if (!purpleImpPreparationPending && enemyAbilityLogic->ShouldSwapCards(battle->RoundNumber)) {
                 purpleImpPreparationPending = true;
-                statusLabel->Text = CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW
-                    ? L"惡魔正在詠唱咒語……"
-                    : L"The demon is chanting a spell...";
+                statusLabel->Text = Tr(L"battle.purple.chant");
                 UpdateInterface();
                 return;
             }
@@ -2296,25 +2070,20 @@ void Form1::OnItemBoxCloseClick(Object^ sender, EventArgs^ e) {
             itemBoxPanel->Visible = false;
         }
 
-CardType Form1::DifferentCard(CardType old) {
-            return static_cast<CardType>((static_cast<int>(old) + 1 + rng->Next(2)) % 3);
-        }
-
 void Form1::OnItemClick(Object^ sender, EventArgs^ e) {
-            if (gameOver || roundAwaitingContinue || playerUsedItemThisRound ||
+            if (gameOver || roundAwaitingContinue || battle->PlayerUsedItem ||
                 (mapPanel != nullptr && mapPanel->Visible)) return;
             Button^ button = safe_cast<Button^>(sender);
             int itemIndex = safe_cast<int>(button->Tag);
             ItemType item = CardDuel::ItemDatabase::FromIndex(itemIndex);
             if (playerItemCounts[itemIndex] <= 0) return;
-            if (item == ItemType::Potion && playerHp >= MaxHp) {
+
+            CardDuel::ItemCheck check = CardDuel::ItemRules::Check(item, battle);
+            if (check == CardDuel::ItemCheck::HpFull) {
                 statusLabel->Text = Tr(L"msg.hp.full");
                 return;
             }
-            if (item == ItemType::CrystalBall && cpuHand->Count <= 1) return;
-            if (item == ItemType::CardCutter && cpuHand->Count == 0) return;
-            if (item == ItemType::Transformer && playerHand->Count == 0) return;
-            if (item == ItemType::Exchanger && (playerHand->Count == 0 || cpuHand->Count == 0)) return;
+            if (check != CardDuel::ItemCheck::Ok) return;
 
             // Item effects can change the hand, so require a fresh card selection afterward.
             selectedCardIndex = -1;
@@ -2323,58 +2092,19 @@ void Form1::OnItemClick(Object^ sender, EventArgs^ e) {
             resultLabel->Text = L"";
             resultLabel->ForeColor = gold;
             --playerItemCounts[itemIndex];
-            playerUsedItemThisRound = true;
+
+            // The effect itself is applied by GameLogic; here we only turn the result into text.
+            CardDuel::ItemResult^ result = CardDuel::ItemRules::Use(item, battle, rng);
             String^ message = L"";
-            switch (item) {
-            case ItemType::Magnifier: {
-                if (cpuHand->Count > 0) {
-                    int i = rng->Next(cpuHand->Count);
-                    message = String::Format(Tr(L"msg.magnifier"), CardName(cpuHand[i]));
+            if (result != nullptr) {
+                if (item == ItemType::Magnifier) {
+                    message = String::Format(Tr(result->Key), CardName(result->CardA));
                     resultLabel->Text = message;
                 }
-                break;
-            }
-            case ItemType::CrystalBall:
-                crystalBallActive = true;
-                message = Tr(L"msg.crystal");
-                break;
-            case ItemType::CardCutter: {
-                int i = rng->Next(cpuHand->Count);
-                CardType removed = cpuHand[i];
-                cpuHand->RemoveAt(i);
-                discardPile->Add(removed);
-                message = Tr(L"msg.cutter");
-                break;
-            }
-            case ItemType::Dagger:
-                playerBonusDamage = 1;
-                message = Tr(L"msg.dagger");
-                break;
-            case ItemType::Shield:
-                playerShield = 1;
-                message = Tr(L"msg.shield");
-                break;
-            case ItemType::Potion:
-                playerHp = Math::Min(MaxHp, playerHp + 1);
-                message = Tr(L"msg.potion");
-                break;
-            case ItemType::Transformer: {
-                int i = rng->Next(playerHand->Count);
-                CardType oldCard = playerHand[i];
-                CardType newCard = DifferentCard(oldCard);
-                playerHand[i] = newCard;
-                message = String::Format(Tr(L"msg.transformer"), CardName(oldCard), CardName(newCard));
-                break;
-            }
-            case ItemType::Exchanger: {
-                int pi = rng->Next(playerHand->Count);
-                int ci = rng->Next(cpuHand->Count);
-                CardType temp = playerHand[pi];
-                playerHand[pi] = cpuHand[ci];
-                cpuHand[ci] = temp;
-                message = Tr(L"msg.exchanger");
-                break;
-            }
+                else if (item == ItemType::Transformer)
+                    message = String::Format(Tr(result->Key), CardName(result->CardA), CardName(result->CardB));
+                else
+                    message = Tr(result->Key);
             }
             itemBoxPanel->Visible = false;
             statusLabel->Text = message;
@@ -2383,11 +2113,14 @@ void Form1::OnItemClick(Object^ sender, EventArgs^ e) {
 
 void Form1::PlayRound(int playerIndex) {
             roundNote = L"";
+            CardDuel::BattleState^ s = battle;
 
             // A hand ran out (e.g. via Card Cutter): redeal and ask for a fresh selection,
             // because the old hand index is no longer valid.
-            if (playerHand->Count == 0 || cpuHand->Count == 0) {
-                RedealIfNeeded();
+            if (s->PlayerHand->Count == 0 || s->CpuHand->Count == 0) {
+                List<CardDuel::BattleNote^>^ notes = gcnew List<CardDuel::BattleNote^>();
+                CardDuel::BattleRules::RedealIfNeeded(s, rng, notes);
+                AddNotes(notes);
                 selectedCardIndex = -1;
                 ClearCardImage(playerCardDisplay);
                 ClearCardImage(cpuCardDisplay);
@@ -2397,113 +2130,49 @@ void Form1::PlayRound(int playerIndex) {
                 UpdateInterface();
                 return;
             }
-            if (playerIndex < 0 || playerIndex >= playerHand->Count) {
+            if (playerIndex < 0 || playerIndex >= s->PlayerHand->Count) {
                 selectedCardIndex = -1;
                 UpdateInterface();
                 return;
             }
 
-            int roundHeal = enemyAbilityLogic->GetRoundStartHeal(roundNumber);
-            if (roundHeal > 0 && cpuHp < cpuMaxHp) {
-                int actualHeal = Math::Min(roundHeal, cpuMaxHp - cpuHp);
-                cpuHp += actualHeal;
-                AddNote(String::Format(L"{0} recovered {1} HP.", currentEnemy->DisplayName, actualHeal));
-            }
-
-            CardType playerCard = playerHand[playerIndex];
             int cpuIndex = ChooseCpuCard();
-            CardType cpuCard = cpuHand[cpuIndex];
-
-            if (purpleImpPreparationPending) {
-                CardType exchanged = playerCard;
-                playerCard = cpuCard;
-                cpuCard = exchanged;
-                bool useChinese = CardDuel::Strings::GetLanguage() == CardDuel::Language::ZhTW;
-                AddNote(useChinese
-                    ? L"咒語完成！你的牌已與怪物原本準備出的牌交換！"
-                    : L"The spell is complete! Your card has been exchanged with the monster's chosen card!");
-                purpleImpPreparationPending = false;
-            }
-
-            // Crystal Ball removes a different, unselected CPU card.
-            if (crystalBallActive && cpuHand->Count > 1) {
-                crystalBallActive = false;
-                List<int>^ candidates = gcnew List<int>();
-                for (int i = 0; i < cpuHand->Count; ++i)
-                    if (i != cpuIndex) candidates->Add(i);
-                int removeIndex = candidates[rng->Next(candidates->Count)];
-                CardType removedCard = cpuHand[removeIndex];
-                cpuHand->RemoveAt(removeIndex);
-                if (removeIndex < cpuIndex) --cpuIndex;
-                discardPile->Add(removedCard);
-                AddNote(Tr(L"msg.crystal.removed"));
-            }
-
-            playerHand->RemoveAt(playerIndex);
+            CardDuel::RoundResult^ r = CardDuel::BattleRules::ResolveRound(
+                s, enemyAbilityLogic, playerIndex, cpuIndex, purpleImpPreparationPending, rng);
+            purpleImpPreparationPending = false;
             selectedCardIndex = -1;
-            cpuHand->RemoveAt(cpuIndex);
-            discardPile->Add(playerCard);
-            discardPile->Add(cpuCard);
-            ++usedDeckCounts[static_cast<int>(playerCard)];
-            ++usedDeckCounts[static_cast<int>(cpuCard)];
-            usedCardHistory->Add(gcnew array<int>{ roundNumber, 1, static_cast<int>(playerCard) });
-            usedCardHistory->Add(gcnew array<int>{ roundNumber, 0, static_cast<int>(cpuCard) });
+            AddNotes(r->Notes);
 
-            ShowCardImage(playerCardDisplay, playerCard);
-            ShowCardImage(cpuCardDisplay, cpuCard);
+            ShowCardImage(playerCardDisplay, r->PlayerCard);
+            ShowCardImage(cpuCardDisplay, r->CpuCard);
 
-            int outcome = CompareCards(playerCard, cpuCard);
-            playerHistory[static_cast<int>(playerCard)]++;
-            int redImpExtraDamage = enemyAbilityLogic->OnRoundResolved(outcome);
-            int crossbowExtraDamage = enemyAbilityLogic->GetEnemyWinBonusDamage(cpuCard, outcome);
-
-            if (outcome == 0) {
+            if (r->Outcome == 0) {
                 resultLabel->Text = Tr(L"ui.tie");
                 resultLabel->ForeColor = gold;
-                if (enemyAbilityLogic->DealsDamageOnTie()) {
-                    int dealt = ApplyDamage(true, 1);
-                    AddNote(String::Format(L"{0} dealt {1} damage on the tie.", currentEnemy->DisplayName, dealt));
-                }
             }
-            else if (outcome > 0) {
-                int damage = (1 + playerBonusDamage) *
-                    enemyAbilityLogic->GetPlayerDamageMultiplier(playerCard);
-                int dealt = ApplyDamage(false, damage);
-                resultLabel->Text = String::Format(Tr(L"ui.round.win"), dealt);
+            else if (r->Outcome > 0) {
+                resultLabel->Text = String::Format(Tr(L"ui.round.win"), r->Damage);
                 resultLabel->ForeColor = Color::FromArgb(128, 218, 160);
-                if (redImpExtraDamage > 0) {
-                    int retaliation = ApplyDamage(true, redImpExtraDamage);
-                    AddNote(String::Format(L"Red Imp's rage dealt {0} extra damage.", retaliation));
-                }
             }
             else {
-                int damage = 1 + cpuBonusDamage + crossbowExtraDamage;
-                int dealt = ApplyDamage(true, damage);
-                resultLabel->Text = String::Format(Tr(L"ui.round.lose"), dealt);
+                resultLabel->Text = String::Format(Tr(L"ui.round.lose"), r->Damage);
                 resultLabel->ForeColor = Color::FromArgb(241, 115, 126);
             }
-            // Bonus damage only lasts for the round it was armed in.
-            playerBonusDamage = cpuBonusDamage = 0;
 
-            ++roundNumber;
-            playerUsedItemThisRound = false;
-            crystalBallActive = false;
-
-            if (playerHp <= 0 || cpuHp <= 0) {
+            if (s->IsOver()) {
                 gameOver = true;
-                resultLabel->Text = cpuHp <= 0 ? Tr(L"ui.victory.line") : Tr(L"ui.defeat.line");
+                resultLabel->Text = s->CpuHp <= 0 ? Tr(L"ui.victory.line") : Tr(L"ui.defeat.line");
                 resultLabel->ForeColor = gold;
                 statusLabel->Text = roundNote;
 
                 // Summoned enemies continue the same encounter. Preserve the player's
                 // remaining run HP, but reset the board and battle-local state.
-                if (cpuHp <= 0 && playerHp > 0) {
+                if (s->CpuHp <= 0 && s->PlayerHp > 0) {
                     CardDuel::EnemyData^ summoned = enemyAbilityLogic->GetDeathSpawn();
                     if (summoned != nullptr) {
-                        runHp = playerHp;
+                        runHp = s->PlayerHp;
                         currentEnemy = summoned;
                         enemyAbilityLogic->BeginBattle(currentEnemy);
-                        enemySpriteIndex = currentEnemy->SpriteIndex;
                         Bitmap^ summonedImage = GetEnemyImage(currentEnemy);
                         if (summonedImage != nullptr) cpuEnemyDisplay->Image = summonedImage;
                         StartNewGame();
@@ -2511,63 +2180,19 @@ void Form1::PlayRound(int playerIndex) {
                         return;
                     }
                 }
-                if (cpuHp <= 0 && currentNode != nullptr && currentNode->Type == CardDuel::MapNodeType::Boss)
+                if (s->CpuHp <= 0 && currentNode != nullptr && currentNode->Type == CardDuel::MapNodeType::Boss)
                     bossVictoryAwaitingAdvance = true;
                 ShowEndGameScreen();
             }
             else {
-                if (playerHand->Count == 0 || cpuHand->Count == 0)
-                    RedealIfNeeded();
                 statusLabel->Text = roundNote;
             }
             roundAwaitingContinue = !gameOver;
             UpdateInterface();
         }
 
-int Form1::ApplyDamage(bool toPlayer, int damage) {
-            if (toPlayer) {
-                if (playerShield > 0) {
-                    --playerShield;
-                    AddNote(String::Format(Tr(L"log.shield"), Tr(L"ui.player")));
-                    return 0;
-                }
-                playerHp = Math::Max(0, playerHp - damage);
-            }
-            else {
-                if (enemyAbilityLogic->TryBlockEnemyDamage()) {
-                    AddNote(L"Blue Slime blocked the first damage it received!");
-                    return 0;
-                }
-                if (cpuShield > 0) {
-                    --cpuShield;
-                    AddNote(String::Format(Tr(L"log.shield"), Tr(L"ui.cpu")));
-                    return 0;
-                }
-                cpuHp = Math::Max(0, cpuHp - damage);
-            }
-            return damage;
-        }
-
 int Form1::ChooseCpuCard() {
-            return CardDuel::CpuAi::ChooseCard(difficulty, cpuHand, discardPile, playerHistory, deckTotals, rng);
-        }
-
-void Form1::RedealIfNeeded() {
-            if (playerHand->Count != 0 && cpuHand->Count != 0) return;
-            for each (CardType card in playerHand) discardPile->Add(card);
-            for each (CardType card in cpuHand) discardPile->Add(card);
-            playerHand->Clear(); cpuHand->Clear();
-            if (discardPile->Count == 0) return;
-            Shuffle(discardPile);
-            // With an odd number of cards, randomly decide who gets the extra one.
-            int half = discardPile->Count / 2;
-            int playerCount = half + ((discardPile->Count % 2 == 1 && rng->Next(2) == 0) ? 1 : 0);
-            for (int i = 0; i < discardPile->Count; ++i)
-                (i < playerCount ? playerHand : cpuHand)->Add(discardPile[i]);
-            discardPile->Clear();
-            Array::Clear(usedDeckCounts, 0, usedDeckCounts->Length);
-            // Keep the history so the last round stays visible; just mark the redeal.
-            usedCardHistory->Add(gcnew array<int>{ 0, -1, -1 });
-            AddNote(Tr(L"log.redeal"));
+            return CardDuel::CpuAi::ChooseCard(difficulty, battle->CpuHand, battle->DiscardPile,
+                battle->PlayerHistory, battle->DeckTotals, rng);
         }
 }

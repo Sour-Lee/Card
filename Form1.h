@@ -1,12 +1,16 @@
-﻿#pragma once
+#pragma once
 
 #include "Data/Strings.h"
 #include "GameLogic/MapGenerator.h"
 #include "UI/StsControls.h"
+#include "UI/ComicPanel.h"
 #include "Data/EnemyData.h"
 #include "Core/GameTypes.h"
 #include "Data/ItemData.h"
 #include "GameLogic/CardRules.h"
+#include "GameLogic/BattleState.h"
+#include "GameLogic/BattleRules.h"
+#include "GameLogic/ItemRules.h"
 #include "AI/CpuAi.h"
 #include "Data/EventData.h"
 #include "GameLogic/EventRules.h"
@@ -42,7 +46,6 @@ namespace CppCLRWinFormsProject {
             muted = Color::FromArgb(205, 169, 139);
             LoadCardImages();
             enemyFileImages = gcnew Dictionary<String^, Bitmap^>();
-            LoadEnemyImages();
             dungeonBackgroundImage = LoadAsset(L"Assets\\Backgrounds\\dungeon_bg.png");
             battleTableImage = LoadAsset(L"Assets\\Backgrounds\\battle_table.png");
             wizardAvatarImage = LoadScaledAsset(L"Assets\\UI\\wizard_avatar.png", 64, 64);
@@ -62,13 +65,14 @@ namespace CppCLRWinFormsProject {
             BuildHomeScreen();
             BuildIntroScreen();
             BuildVictoryScreen();
+            RefreshComicTexts();
             UpdateInterface();
+            FitToWorkingArea();
         }
 
     protected:
         ~Form1()
         {
-            if (introTimer != nullptr) { introTimer->Stop(); delete introTimer; }
             if (components) delete components;
             // Cached images are shared by many controls; release them once here.
             if (introSceneImages != nullptr)
@@ -94,9 +98,7 @@ namespace CppCLRWinFormsProject {
             if (deckIconImage != nullptr) delete deckIconImage;
             if (dungeonBackgroundImage != nullptr) delete dungeonBackgroundImage;
             if (battleTableImage != nullptr) delete battleTableImage;
-            if (enemyImages != nullptr)
-                for (int i = 0; i < enemyImages->Length; ++i)
-                    if (enemyImages[i] != nullptr) delete enemyImages[i];
+            if (hpBarFont != nullptr) delete hpBarFont;
             if (enemyFileImages != nullptr)
                 for each (KeyValuePair<String^, Bitmap^> kv in enemyFileImages)
                     if (kv.Value != nullptr) delete kv.Value;
@@ -105,38 +107,19 @@ namespace CppCLRWinFormsProject {
     private:
         System::ComponentModel::Container^ components;
         Random^ rng;
-        List<CardType>^ playerHand;
-        List<CardType>^ cpuHand;
-        List<CardType>^ discardPile;
+        // All rule state of the current battle (hands, HP, shield...). Rules live in GameLogic.
+        CardDuel::BattleState^ battle;
         array<int>^ playerItemCounts;
         array<CardDuel::StsButton^>^ handButtons;
         array<CardDuel::StsButton^>^ itemButtons;
 
-        int playerHp;
-        int cpuHp;
-        int cpuMaxHp;
-        int roundNumber;
         int selectedCardIndex;
         int difficulty; // 0 = Easy, 1 = Normal, 2 = Hard
-        int playerShield;
-        int cpuShield;
-        int playerBonusDamage;
-        int cpuBonusDamage;
         bool gameOver;
         bool roundAwaitingContinue;
         bool bossVictoryAwaitingAdvance;
         bool victoryAnimationActive;
-        int victoryRevealedPanels;
         bool purpleImpPreparationPending;
-        bool playerUsedItemThisRound;
-        bool crystalBallActive;
-        array<int>^ playerHistory;
-        array<int>^ usedDeckCounts;
-        array<int>^ playerInitialCounts;
-        array<int>^ cpuInitialCounts;
-        array<int>^ deckTotals;
-        // Each entry: { round, 1 = player / 0 = cpu / -1 = redeal marker, card }
-        List<array<int>^>^ usedCardHistory;
         String^ roundNote;
 
         // Cached images (loaded once, never disposed per-control).
@@ -144,7 +127,6 @@ namespace CppCLRWinFormsProject {
         array<Bitmap^>^ handCardImages;
         Bitmap^ cardBackImage;
         Bitmap^ fanBackImage;
-        array<Bitmap^>^ enemyImages;
         Dictionary<String^, Bitmap^>^ enemyFileImages;
         Bitmap^ wizardAvatarImage;
         Bitmap^ wizardBigImage;
@@ -152,6 +134,7 @@ namespace CppCLRWinFormsProject {
         Bitmap^ deckIconImage;
         Bitmap^ dungeonBackgroundImage;
         Bitmap^ battleTableImage;
+        Drawing::Font^ hpBarFont;
         Label^ cpuEnemyDisplay;
         Label^ playerAvatarDisplay;
 
@@ -183,14 +166,11 @@ namespace CppCLRWinFormsProject {
 
         Color bg; Color panel; Color panel2; Color gold; Color muted;
         Panel^ homePanel;
-        Panel^ introPanel;
+        CardDuel::ComicPanel^ introPanel;
         Button^ introSkipButton;
-        Timer^ introTimer;
-        int introElapsedMs;
-        int introRevealedPanels;
         bool introFinished;
         array<Bitmap^>^ introSceneImages;
-        BufferedPanel^ victoryPanel;
+        CardDuel::ComicPanel^ victoryPanel;
         array<Bitmap^>^ victorySceneImages;
         Panel^ settingsPanel;
         Panel^ resultPanel;
@@ -219,10 +199,12 @@ namespace CppCLRWinFormsProject {
         Label^ mapStatusLabel;
         Button^ resultAgainButton;
         int runHp;
-        int enemySpriteIndex;
         int runDifficulty;
         literal int RestHealPercent = 30;
         literal int MinDeckSize = CardDuel::GameConfig::MinDeckSize;
+        // Logical layout size of the battle screen; the window is scrolled if the screen is smaller.
+        literal int LayoutWidth = 1120;
+        literal int LayoutHeight = 735;
         array<int>^ runDeckCounts;                 // 索引同 CardType：0 石頭 / 1 布 / 2 剪刀
         CardDuel::StsPanel^ restPanel;
         CardDuel::StsPanel^ restRemovePanel;
@@ -266,9 +248,15 @@ String^ ItemDesc(int index);
 String^ ItemIconPath(int index);
 int ItemIdx(ItemType t);
 
+        // Localized enemy name (falls back to EnemyData::DisplayName, or "CPU" with no enemy).
+String^ EnemyName(CardDuel::EnemyData^ enemy);
+
 void RegisterLocalizedKey(Control^ control, String^ key);
 
 void AddNote(String^ note);
+
+        // Turn BattleNotes produced by GameLogic into localized round-log text.
+void AddNotes(List<CardDuel::BattleNote^>^ notes);
 
         // ------------------------------------------------------------------
         // Shared painting 
@@ -345,9 +333,8 @@ void InitializeGame();
 
 void StartNewGame();
 
-void Shuffle(List<CardType>^ cards);
-
-int CompareCards(CardType a, CardType b);
+        // Shrink the window to the screen's working area and scroll the fixed layout if needed.
+void FitToWorkingArea();
 
         // ------------------------------------------------------------------
         // Event node
@@ -385,8 +372,6 @@ Bitmap^ LoadScaledAsset(String^ relativePath, int width, int height);
 
 void LoadCardImages();
 
-void LoadEnemyImages();
-
         // Fit a single enemy image into 176x176, keeping aspect ratio.
 Bitmap^ LoadEnemyFileImage(String^ fileName);
 
@@ -412,6 +397,9 @@ void FillDifficultyItems(ComboBox^ box);
 void ApplyLanguage();
 
 void OnLanguageChanged(Object^ sender, EventArgs^ e);
+
+        // Re-supply captions / hints of the intro and victory comic panels in the current language.
+void RefreshComicTexts();
 
         // ------------------------------------------------------------------
         // UI construction
@@ -476,11 +464,7 @@ void BuildHomeScreen();
 
 void BuildIntroScreen();
 
-void OnIntroPaint(Object^ sender, PaintEventArgs^ e);
-
-void OnIntroTick(Object^ sender, EventArgs^ e);
-
-void OnIntroPanelClick(Object^ sender, MouseEventArgs^ e);
+void OnIntroFinished(Object^ sender, EventArgs^ e);
 
 void OnIntroSkip(Object^ sender, EventArgs^ e);
 
@@ -488,9 +472,7 @@ void FinishIntro();
 
 void BuildVictoryScreen();
 
-void OnVictoryPaint(Object^ sender, PaintEventArgs^ e);
-
-void OnVictoryPanelClick(Object^ sender, MouseEventArgs^ e);
+void OnVictoryFinished(Object^ sender, EventArgs^ e);
 
 void StartVictoryAnimation();
 
@@ -534,27 +516,14 @@ void OnItemBoxClick(Object^ sender, EventArgs^ e);
 
 void OnItemBoxCloseClick(Object^ sender, EventArgs^ e);
 
-        // Pick a card type different from `old`.
-CardType DifferentCard(CardType old);
-
 void OnItemClick(Object^ sender, EventArgs^ e);
 
         // ------------------------------------------------------------------
-        // Round resolution
+        // Round flow (rules themselves are in CardDuel::BattleRules / ItemRules)
         // ------------------------------------------------------------------
 void PlayRound(int playerIndex);
 
-        // Returns the damage actually dealt (0 if a shield blocked it).
-int ApplyDamage(bool toPlayer, int damage);
-
-        // ------------------------------------------------------------------
-        // CPU
-        // ------------------------------------------------------------------
-        // Choose the CPU card that does best against the weighted guess of the player's card.
-
 int ChooseCpuCard();
-
-void RedealIfNeeded();
 
     };
 }

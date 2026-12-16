@@ -1,4 +1,4 @@
-﻿#include "Strings.h"
+#include "Strings.h"
 
 using namespace System;
 using namespace System::Collections::Generic;
@@ -58,14 +58,26 @@ namespace CardDuel
         Add(L"item.exchanger.name",    L"交換器", L"Exchanger");
         Add(L"item.exchanger.desc",    L"隨機與對手交換一張牌", L"Randomly exchanges one card between both players.");
 
+        // ---- Enemies (key: enemy.<EnemyData::Id>.name) ----
+        Add(L"enemy.green_slime.name",     L"綠史萊姆", L"Green Slime");
+        Add(L"enemy.blue_slime.name",      L"藍史萊姆", L"Blue Slime");
+        Add(L"enemy.purple_imp.name",      L"紫色小惡魔", L"Purple Imp");
+        Add(L"enemy.red_imp.name",         L"紅色小惡魔", L"Red Imp");
+        Add(L"enemy.bandit_crossbow.name", L"弩手強盜", L"Crossbow Bandit");
+        Add(L"enemy.bandit_dagger.name",   L"匕首強盜", L"Dagger Bandit");
+        Add(L"enemy.large_slime.name",     L"大史萊姆", L"Large Slime");
+        Add(L"enemy.skeleton_soldier.name", L"骷髏士兵", L"Skeleton Soldier");
+        Add(L"enemy.colossal_slime.name",  L"巨型史萊姆", L"Colossal Slime");
+
         // ---- UI (key: ui.<id>) ----
         Add(L"ui.title",        L"猜拳卡牌對決", L"Rock-Paper-Scissors: Card Duel");
         Add(L"ui.start",        L"開始遊戲", L"Start Game");
-        Add(L"ui.newgame",      L"重新開始", L"New Game");
         Add(L"ui.settings",     L"設定", L"Settings");
         Add(L"ui.deck",         L"卡組", L"Deck");
         Add(L"ui.back",         L"返回", L"Back");
         Add(L"ui.playcard",     L"出牌", L"Play Card");
+        Add(L"ui.reveal.cards", L"翻開卡牌", L"Reveal Cards");
+        Add(L"ui.skip",         L"跳過", L"SKIP");
         Add(L"map.victory.forward", L"\u524d\u9032", L"Move Forward");
         Add(L"map.victory.restart.prompt", L"\u8981\u4e0d\u8981\u91cd\u65b0\u958b\u59cb\u65b0\u7684\u4e00\u5c40\uff1f", L"Would you like to start a new run?");
         Add(L"map.victory.panel1", L"\u6700\u5f8c\u4e00\u64ca\u7d42\u65bc\u64ca\u5012\u4e86\u9b54\u738b\u3002", L"The final blow brings the boss down.");
@@ -73,14 +85,16 @@ namespace CardDuel
         Add(L"map.victory.panel3", L"\u8ff7\u5bae\u4e4b\u5916\uff0c\u9084\u6709\u65b0\u7684\u65c5\u7a0b\u3002", L"A new journey awaits beyond the maze.");
         Add(L"map.victory.reveal", L"\u9ede\u64ca\u4ee5\u63ed\u9732", L"CLICK TO REVEAL");
         Add(L"map.victory.continue", L"\u9ede\u64ca\u7e7c\u7e8c", L"CLICK TO CONTINUE");
-        Add(L"ui.difficulty",   L"難度", L"Difficulty");
+        Add(L"intro.panel1",    L"……頭好痛。這裡是什麼地方？", L"...My head hurts. Where am I?");
+        Add(L"intro.panel2",    L"道具袋和卡組都還在。", L"My pouch and deck are still here.");
+        Add(L"intro.panel3",    L"看來得想辦法穿越迷宮了", L"Looks like I'll have to find a way through the maze...");
+        Add(L"intro.begin",     L"點擊任意處進入遊戲", L"CLICK ANYWHERE TO BEGIN");
         Add(L"ui.language",     L"語言", L"Language");
         Add(L"ui.easy",         L"簡單", L"Easy");
         Add(L"ui.normal",       L"普通", L"Normal");
         Add(L"ui.hard",         L"困難", L"Hard");
         Add(L"ui.player",       L"玩家", L"Player");
         Add(L"ui.cpu",          L"電腦", L"CPU");
-        Add(L"ui.hp",           L"生命", L"HP");
         Add(L"ui.settings.title", L"遊戲設定", L"Game Settings");
         Add(L"ui.start.new",    L"開始新遊戲", L"Start New Game");
         Add(L"ui.return.home",  L"返回首頁", L"Return to Home");
@@ -88,14 +102,10 @@ namespace CardDuel
         Add(L"ui.confirm",      L"確認", L"Confirm");
         Add(L"ui.continue",     L"繼續", L"Continue");
         Add(L"ui.item.box",     L"開啟道具箱", L"Open Item Box");
-        Add(L"ui.item.used",    L"道具箱／本回合已使用", L"Item Box / Used This Round");
         Add(L"ui.select.difficulty", L"選擇電腦難度", L"Select CPU Difficulty");
         Add(L"ui.hand.select",  L"你的手牌／選擇一張牌", L"Your Hand / Select One Card");
 
         Add(L"ui.round",        L"第 {0:00} 回合", L"ROUND {0:00}");
-        Add(L"ui.hp.player", L"玩家生命值：{0} / {1}", L"PLAYER HP: {0} / {1}");
-        Add(L"ui.hp.cpu", L"CPU 生命值：{0} / {1}", L"CPU HP: {0} / {1}");
-        Add(L"ui.choose",       L"請從手牌選擇一張牌", L"Choose a card from your hand");
         Add(L"ui.tie",          L"平手", L"IT'S A TIE");
         Add(L"ui.round.win",    L"你贏了這回合 ／ 對方 -{0} HP", L"YOU WIN  /  enemy -{0} HP");
         Add(L"ui.round.lose",   L"對方 贏了這回合 ／ 你 -{0} HP", L"enemy WINS  /  YOU -{0} HP");
@@ -106,7 +116,6 @@ namespace CardDuel
         Add(L"ui.victory.line", L"勝利：你擊敗了 CPU", L"VICTORY - YOU DEFEATED THE CPU");
         Add(L"ui.defeat.line",  L"失敗：CPU 獲勝", L"DEFEAT - THE CPU WINS");
         Add(L"ui.play.again",   L"再玩一次", L"Play Again");
-        Add(L"ui.opponent.hand", L"對手手牌", L"OPPONENT HAND");
         Add(L"ui.used.cards",   L"已使用卡牌", L"USED CARDS");
         Add(L"ui.item.title",   L"道具箱：請選擇一個道具", L"ITEM BOX / SELECT AN ITEM");
         Add(L"ui.close",        L"關閉", L"Close");
@@ -116,9 +125,6 @@ namespace CardDuel
         Add(L"ui.settings.hint", L"難度會在開始新遊戲時生效。", L"Difficulty takes effect when starting a new game.");
         Add(L"ui.home.desc",    L"以經典猜拳為基礎的策略卡牌對戰。", L"A strategic card battle based on the classic game.");
         Add(L"ui.home.footer",  L"按下「開始遊戲」選擇難度並展開對決。", L"Press START GAME to choose difficulty and begin your duel.");
-        Add(L"ui.cards.none",   L"尚未使用任何卡牌。", L"No cards have been used yet.");
-        Add(L"ui.used.tag",     L"[已使用] ", L"[USED] ");
-        Add(L"ui.round.marker", L"—— 重新洗牌發牌 ——", L"-- reshuffled and redealt --");
 
         // ---- Messages (msg.*) ----
         Add(L"msg.hp.full",        L"你的生命值已滿。", L"Your HP is already full.");
@@ -132,14 +138,15 @@ namespace CardDuel
         Add(L"msg.transformer",    L"變形器：{0} 變成了 {1}", L"Transformer changed {0} into {1}");
         Add(L"msg.exchanger",      L"交換器：隨機與對手交換了一張牌", L"Exchanger swapped one random card with the CPU");
 
-        // ---- Battle log / results (use Strings::Format) ----
-        Add(L"log.damage",      L"{0} 損失 {1} 點 HP", L"{0} loses {1} HP");
-        Add(L"log.tie",         L"平手，無人受傷", L"Tie - no damage");
+        // ---- Battle log (BattleNote keys). {0} = subject (player / enemy name), {1} = number ----
         Add(L"log.shield",      L"{0} 的護盾擋下了傷害", L"{0}'s shield blocked the damage");
-        Add(L"log.heal",        L"{0} 恢復了 {1} 點 HP", L"{0} restored {1} HP");
         Add(L"log.redeal",      L"棄牌堆重新洗牌並發牌", L"Discard pile reshuffled and redealt");
-        Add(L"result.win",      L"你贏了！", L"You win!");
-        Add(L"result.lose",     L"你輸了…", L"You lose...");
+        Add(L"battle.enemy.heal",   L"{0} 恢復了 {1} 點 HP。", L"{0} recovered {1} HP.");
+        Add(L"battle.dagger.tie",   L"{0} 在平手時造成了 {1} 點傷害。", L"{0} dealt {1} damage on the tie.");
+        Add(L"battle.redimp.rage",  L"{0} 的怒火額外造成了 {1} 點傷害。", L"{0}'s rage dealt {1} extra damage.");
+        Add(L"battle.blue.block",   L"{0} 擋下了受到的第一次傷害！", L"{0} blocked the first damage it received!");
+        Add(L"battle.purple.chant", L"惡魔正在詠唱咒語……", L"The demon is chanting a spell...");
+        Add(L"battle.purple.swap",  L"咒語完成！你的牌已與怪物原本準備出的牌交換！", L"The spell is complete! Your card has been exchanged with the monster's chosen card!");
 
         // ---- Map ----
         Add(L"map.battle", L"戰鬥", L"Battle");
@@ -148,12 +155,10 @@ namespace CardDuel
         Add(L"map.boss", L"Boss", L"BOSS");
         Add(L"map.hp", L"生命：{0} / {1}", L"HP: {0} / {1}");
         Add(L"map.rest.healed", L"在休息區恢復了 {0} 點 HP", L"Rested and restored {0} HP");
-        Add(L"map.run.clear", L"你通過了所有樓層並擊敗 Boss！", L"You cleared every floor and defeated the Boss!");
         Add(L"reward.title", L"戰利品", L"Reward");
         Add(L"reward.found", L"你發現了一個道具，要拿走嗎？", L"You found an item. Take it?");
         Add(L"reward.take", L"拿取", L"Take");
         Add(L"reward.skip", L"放棄", L"Skip");
-        Add(L"map.items", L"持有道具", L"Items");
         Add(L"map.floor", L"第 {0} / {1} 層", L"Floor {0} / {1}");
         Add(L"rest.title", L"營火", L"Campfire");
         Add(L"rest.hint", L"選擇一項：", L"Choose one:");
