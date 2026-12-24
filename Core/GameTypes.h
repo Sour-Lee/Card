@@ -9,7 +9,7 @@ namespace CardDuel
     public ref class GameConfig abstract sealed
     {
     public:
-        literal int MaxHp = 10;
+        literal int MaxHp = 20;
         literal int MinDeckSize = 6;
         literal int CardTypeCount = 3;
     };

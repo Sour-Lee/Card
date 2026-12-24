@@ -824,15 +824,28 @@ Bitmap^ Form1::LoadEnemyFileImage(String^ fileName) {
             Bitmap^ source = LoadAsset(L"Assets\\Enemies\\" + fileName);
             if (source == nullptr) return nullptr;
             const int box = 176;
-            float scale = Math::Min((float)box / source->Width, (float)box / source->Height);
+            int contentHeight = source->Height;
+            while (contentHeight > 1) {
+                bool rowHasAlpha = false;
+                for (int x = 0; x < source->Width; ++x) {
+                    if (source->GetPixel(x, contentHeight - 1).A > 0) {
+                        rowHasAlpha = true;
+                        break;
+                    }
+                }
+                if (rowHasAlpha) break;
+                --contentHeight;
+            }
+            float scale = Math::Min((float)box / source->Width, (float)box / contentHeight);
             int w = Math::Max(1, (int)(source->Width * scale));
-            int h = Math::Max(1, (int)(source->Height * scale));
+            int h = Math::Max(1, (int)(contentHeight * scale));
             Bitmap^ fitted = gcnew Bitmap(box, box);
             Graphics^ g = Graphics::FromImage(fitted);
             g->Clear(Color::Transparent);
             g->InterpolationMode = Drawing2D::InterpolationMode::NearestNeighbor;
             g->PixelOffsetMode = Drawing2D::PixelOffsetMode::Half;
-            g->DrawImage(source, Rectangle((box - w) / 2, box - h, w, h)); // bottom-aligned
+            g->DrawImage(source, Rectangle((box - w) / 2, box - h, w, h),
+                Rectangle(0, 0, source->Width, contentHeight), GraphicsUnit::Pixel);
             delete g;
             delete source;
             return fitted;
@@ -1251,7 +1264,7 @@ void Form1::BuildInterface() {
             cpuHandFanPanel->BackColor = Color::Transparent;
             cpuHandFanPanel->Paint += gcnew PaintEventHandler(this, &Form1::DrawCpuHandFan);
 
-            cpuEnemyDisplay = MakeLabel(L"", 816, 200, 200, 200, 9, Color::White, false);
+            cpuEnemyDisplay = MakeLabel(L"", 816, 156, 200, 200, 9, Color::White, false);
             cpuEnemyDisplay->ImageAlign = ContentAlignment::MiddleCenter;
             cpuEnemyDisplay->TextAlign = ContentAlignment::MiddleCenter;
 

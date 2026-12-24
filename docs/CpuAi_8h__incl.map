@@ -1,0 +1,10 @@
+<map id="AI/CpuAi.h" name="AI/CpuAi.h">
+<area shape="rect" id="Node000001" title=" " alt="" coords="50,5,139,31"/>
+<area shape="rect" id="Node000002" href="$GameTypes_8h.html" title=" " alt="" coords="56,152,212,177"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="69,33,44,46,22,63,9,83,9,92,12,103,37,128,69,145,66,149,34,132,8,105,3,93,4,81,18,60,41,42,66,28"/>
+<area shape="rect" id="Node000003" href="$ItemData_8h.html" title=" " alt="" coords="23,79,166,104"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="97,31,97,65,92,65,92,31"/>
+<area shape="rect" id="Node000004" href="$CardRules_8h.html" title=" " alt="" coords="190,79,380,104"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="126,28,242,71,240,76,124,33"/>
+<area shape="poly" id="edge4_Node000004_Node000002" title=" " alt="" coords="262,106,172,148,170,144,259,102"/>
+</map>

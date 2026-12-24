@@ -1,0 +1,22 @@
+var searchData=
+[
+  ['redealifneeded_0',['RedealIfNeeded',['../classCardDuel_1_1sealed.html#ad2a7826ff4edd85412689ae702a5f93b',1,'CardDuel::sealed']]],
+  ['refreshcomictexts_1',['RefreshComicTexts',['../classCppCLRWinFormsProject_1_1Form1.html#aa69f8594edf2e1c042705adc30ca8d3a',1,'CppCLRWinFormsProject::Form1']]],
+  ['refreshitembuttons_2',['RefreshItemButtons',['../classCppCLRWinFormsProject_1_1Form1.html#af5c1f369c8da8a8c579683cc42255a85',1,'CppCLRWinFormsProject::Form1']]],
+  ['refreshmap_3',['RefreshMap',['../classCppCLRWinFormsProject_1_1Form1.html#aef57c2a7210b39f8f2de786023d01c6c',1,'CppCLRWinFormsProject::Form1']]],
+  ['refreshremainstext_4',['RefreshRemainsText',['../classCppCLRWinFormsProject_1_1Form1.html#a37a05fff0bf230f924e14bfe669bbddd',1,'CppCLRWinFormsProject::Form1']]],
+  ['refreshrestpanel_5',['RefreshRestPanel',['../classCppCLRWinFormsProject_1_1Form1.html#ab29c451ffc193946f553da73421c7614',1,'CppCLRWinFormsProject::Form1']]],
+  ['refreshrewardtext_6',['RefreshRewardText',['../classCppCLRWinFormsProject_1_1Form1.html#af6b7fff03eee8198b74807dffd7eab36',1,'CppCLRWinFormsProject::Form1']]],
+  ['refreshtext_7',['RefreshText',['../classCardDuel_1_1EventScreen.html#afe451593704e6e741e9249ad3c64edb8',1,'CardDuel::EventScreen']]],
+  ['registerlocalizedkey_8',['RegisterLocalizedKey',['../classCppCLRWinFormsProject_1_1Form1.html#ad370c20a51ca1f4f529c92df8b6d721f',1,'CppCLRWinFormsProject::Form1']]],
+  ['reset_9',['reset',['../classCardDuel_1_1ComicPanel.html#ae4e380935bddf852ca5e4cbdc7547306',1,'CardDuel::ComicPanel::Reset()'],['../classCardDuel_1_1sealed.html#a28292cf546e274177963d63f9807aafa',1,'CardDuel::sealed::Reset()']]],
+  ['resetboarddisplay_10',['ResetBoardDisplay',['../classCppCLRWinFormsProject_1_1Form1.html#abf587854d97b67c117391463e4a433ee',1,'CppCLRWinFormsProject::Form1']]],
+  ['resethistory_11',['ResetHistory',['../classCardDuel_1_1EventScreen.html#a3555aa903b10324c8cfcab16efab2eb9',1,'CardDuel::EventScreen']]],
+  ['resetinventory_12',['ResetInventory',['../classCppCLRWinFormsProject_1_1Form1.html#a675fa123d6eb771bcd96efb89f10b9fc',1,'CppCLRWinFormsProject::Form1']]],
+  ['resetrundeck_13',['ResetRunDeck',['../classCppCLRWinFormsProject_1_1Form1.html#aaff649b41a2471c4bee65fbc4aeaf523',1,'CppCLRWinFormsProject::Form1']]],
+  ['resolveround_14',['ResolveRound',['../classCardDuel_1_1sealed.html#a75aab0f9ebbec56af384cea94da04c58',1,'CardDuel::sealed']]],
+  ['resthealamount_15',['RestHealAmount',['../classCppCLRWinFormsProject_1_1Form1.html#aaf423187c111f21ebc87245d7e170625',1,'CppCLRWinFormsProject::Form1']]],
+  ['rolltype_16',['RollType',['../classCardDuel_1_1GameMap.html#a32af1f4ba38b518aac3e40c8123cf63b',1,'CardDuel::GameMap']]],
+  ['roundrect_17',['RoundRect',['../classCardDuel_1_1sealed.html#a9edfd8fabee960f5d99d3eed86fbaf3a',1,'CardDuel::sealed']]],
+  ['roundresult_18',['RoundResult',['../classCardDuel_1_1sealed.html#a527cd27f83de63d46a26b81e15b7c999',1,'CardDuel::sealed']]]
+];
